@@ -39,7 +39,7 @@ button{font:inherit;cursor:pointer}
 .grid.c2{grid-template-columns:repeat(2,1fr);gap:18px 16px}
 .grid.c2 .tile .gen b{font-size:1.1rem}.grid.c2 .tile .gen i{font-size:.8rem}
 .grid.c4{grid-template-columns:repeat(4,1fr);gap:14px 10px}
-.tile{cursor:pointer}.tile .cov{width:100%;height:auto;aspect-ratio:2/3;margin:0}
+.tile{cursor:pointer;min-width:0}.tile .cov{width:100%;height:auto;aspect-ratio:2/3;margin:0;min-height:0}.tile .gen{contain:size layout}
 .tile .gen b{font-size:.95rem}.tile .gen i{font-size:.7rem}
 .grid.c4 .tile .gen b{font-size:.74rem}.grid.c4 .tile .gen i{font-size:.58rem}
 img.cov{object-fit:contain;object-position:center;border-radius:0;box-shadow:none}
@@ -50,7 +50,7 @@ img.cov{object-fit:contain;object-position:center;border-radius:0;box-shadow:non
 
 .gen.has{background:none!important;box-shadow:none;border-radius:0;overflow:visible}
 .gen.has .cvi{opacity:1}
-.gen.has>b,.gen.has>i{visibility:hidden}
+.gen.has>b,.gen.has>i{display:none}
 .book .gen.has .cvi,#det .gen.has .cvi{filter:drop-shadow(2px 3px 5px rgba(0,0,0,.3))}
 #zoom{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;background:#fff;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);overflow:hidden;cursor:zoom-out}
 #zoom[open]{display:flex;align-items:center;justify-content:center}
@@ -87,7 +87,7 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .gen::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:rgba(255,255,255,.35)}
 .gen::after{content:"";position:absolute;right:-18px;bottom:-18px;width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.14)}
 .gen b{font-size:.72rem;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;position:relative;z-index:1}
-.gen i{font-size:.55rem;opacity:.9;font-style:normal;position:relative;z-index:1}
+.gen i{font-size:.55rem;opacity:.9;font-style:normal;position:relative;z-index:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .cats{display:flex;gap:5px;margin:6px 0 0;overflow-x:auto;scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
 .cats button{flex:1 1 auto;white-space:nowrap;padding:7px 8px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:20px;font-size:.76rem}
@@ -661,7 +661,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v21 · 14/11/2026";
+const APP_VERSION="v22 · 15/11/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
