@@ -158,7 +158,23 @@ dialog input,dialog select{width:100%}
 .lb{display:block;margin:10px 0 3px;font-size:.85rem;color:var(--mute)}
 dialog textarea{width:100%}
 .bar2{height:8px;border-radius:5px;background:var(--chip);overflow:hidden}.bar2>i{display:block;height:100%;background:var(--acc2)}
-.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.85rem;margin:8px 0 3px}.set.srow{cursor:pointer}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.85rem;margin:8px 0 3px}.srl{display:flex;flex-direction:column;gap:12px}
+.srt{grid-column:1/-1;position:relative;display:flex;align-items:stretch;min-height:112px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;cursor:pointer}
+.srt-c{width:80px;flex:none;position:relative;background:var(--chip)}
+.srt-c .cov{position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:0;box-shadow:none}
+.srt-c .gen.has{overflow:hidden}
+.srt-c .gen.has::before,.srt-c .gen.has::after{display:none}
+.srt-c .gen .cvi{object-fit:cover!important;filter:none!important}
+.srt-m{flex:1;min-width:0;padding:14px 12px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.srt-m b{font-size:1.15rem;font-weight:normal;line-height:1.2;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.srt-s{display:flex;align-items:center;gap:7px;font-size:.8rem;color:#e0a526}
+.srt-s i{font-style:normal;letter-spacing:1px;font-size:1rem;background:linear-gradient(90deg,#e0a526 var(--p),#cfc9cf var(--p));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.srt-n{flex:none;width:92px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:600;border-left:1px solid var(--line);margin:16px 0;padding:0 8px}
+.srt-n.ok{color:#6cbf3b}
+.srt-bar{position:absolute;left:80px;right:0;bottom:0;height:5px;background:color-mix(in srgb,#6cbf3b 18%,transparent)}
+.srt-bar u{display:block;height:100%;background:#6cbf3b}
+#serd .dtt{margin:0;font-size:1.3rem;text-align:center;word-break:break-word}
+#serd .grid{margin-top:14px}
 .sh{margin:18px 0 6px;font-size:.95rem;color:var(--mute);font-weight:normal}
 .mu{color:var(--mute);font-size:.85rem}
 input[type=checkbox]{width:auto;padding:0}
@@ -182,7 +198,7 @@ input[type=checkbox]{width:auto;padding:0}
 </header>
 
 <div id="v-lib">
-  <div class="cats" id="cats"><button data-c="" class="on">Tout</button><button data-c="poche">Poche</button><button data-c="grand">Grand format</button><button data-c="ancien">Livres anciens</button><button data-c="bd">BD</button></div>
+  <div class="cats" id="cats"><button data-c="" class="on">Tout</button><button data-c="poche">Poche</button><button data-c="grand">Grand format</button><button data-c="ancien">Livres anciens</button><button data-c="bd">BD</button><button data-s="series" type="button">Séries</button></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Rechercher un titre, un auteur">
     <button class="btn ghost" id="fbtn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres<span id="fc"></span></button>
@@ -260,6 +276,7 @@ input[type=checkbox]{width:auto;padding:0}
 <label class="lb">Couverture</label><select id="x_cv"><option value="">Toutes</option><option value="sans">Sans couverture seulement</option></select>
 <label class="lb">Trier par</label><select id="x_s"><option value="title">Titre</option><option value="author">Auteur</option><option value="recent">Plus récents</option><option value="rating">Mieux notés</option><option value="series">Par saga / série</option></select>
 <div class="foot"><button class="btn ghost" id="x_reset">Réinitialiser</button><button class="btn" id="x_ok">Appliquer</button></div></dialog>
+<dialog id="serd"><button class="xbtn" id="serx" type="button" aria-label="Fermer">✕</button><div id="serc"></div></dialog>
 <dialog id="det"><button class="xbtn" id="detx" type="button" aria-label="Fermer">✕</button><div id="detc"></div></dialog>
 
 <dialog id="covsheet"><h2 style="margin:0 0 4px">Couverture</h2>
@@ -415,17 +432,42 @@ function cover(b){
 }
 const lkey=b=>String((F.s==="author"?b.author:F.s==="series"?(b.series||b.title):b.title)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();
 const lt=b=>{const k=lkey(b);return /[A-Z]/.test(k)?k:"#"};
-function buildIdx(L){const on=L.length&&(F.s==="title"||F.s==="author"||F.s==="series"),ix=$("#idx");ix.hidden=!on;if(!on)return;const have=new Set(L.map(lt));ix.innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(c=>`<i data-k="${c}" class="${have.has(c)?"on":""}">${c}</i>`).join("");placeIdx()}
+function buildIdx(L,hv){const on=L.length&&(hv||F.s==="title"||F.s==="author"||F.s==="series"),ix=$("#idx");ix.hidden=!on;if(!on)return;const have=new Set(hv||L.map(lt));ix.innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(c=>`<i data-k="${c}" class="${have.has(c)?"on":""}">${c}</i>`).join("");placeIdx()}
 function placeIdx(){const ix=$("#idx"),br=document.querySelector("#v-lib .bar");if(ix.hidden||!br)return;const b=br.getBoundingClientRect(),n=$("#nav").getBoundingClientRect();ix.style.top=Math.max(b.bottom+8,56)+"px";ix.style.bottom=(innerHeight-n.top+8)+"px"}
 addEventListener("scroll",()=>placeIdx(),{passive:true});addEventListener("resize",()=>placeIdx());
 /* après un rechargement (ex. changement de couverture), on revient exactement où on était dans la liste */
 function restoreScroll(y){if(!y)return;const el=$("#list");let g=0;while(el&&el._rest&&el._rest.length&&document.documentElement.scrollHeight<y+innerHeight+300&&g++<80)more(el);scrollTo(0,y)}
-function jump(k){const q='#list .tile[data-l="'+k+'"]';let t=document.querySelector(q);if(!t&&$("#list")._rest&&$("#list")._rest.length){more($("#list"),true);t=document.querySelector(q)}if(t)t.scrollIntoView({block:"start"})}
+function jump(k){const q='#list [data-l="'+k+'"]';let t=document.querySelector(q);if(!t&&$("#list")._rest&&$("#list")._rest.length){more($("#list"),true);t=document.querySelector(q)}if(t)t.scrollIntoView({block:"start"})}
 const gcls=()=>"grid "+vm;
 const info=b=>vm==="list"?`<div class="ri"><b>${esc(b.title)}</b><span>${esc(b.author||"")}</span><small>${[ST[b.status],CATS[b.cat]].filter(Boolean).join(" · ")}</small></div>`:"";
+const lt2=n=>{const k=String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();return /[A-Z]/.test(k)?k:"#"};
+const soloItem=(b,sc)=>({_ser:1,solo:b.id,key:"",name:b.title||"",n:1,total:1,done:true,avg:+b.rating||0,lus:b.status==="lu"?1:0,miss:[],cov:b,l:lt2(b.title),sc:b._s||sc});
+const starsOf=a=>a?`<div class="srt-s"><i style="--p:${Math.round(a*20)}%">★★★★★</i>${a.toFixed(1)}</div>`:`<div class="srt-s"><i style="--p:0%">★★★★★</i></div>`;
+function serItems(arr,sc){
+  const g=new Map();
+  arr.forEach(b=>{if(!b.series)return;const k=norm(b.series);if(!g.has(k))g.set(k,{key:k,name:b.series,books:[]});g.get(k).books.push(b)});
+  return [...g.values()].map(x=>{
+    const nums=[...new Set(x.books.map(b=>b.tome).filter(t=>t!=null&&t>0))].sort((a,b)=>a-b),mx=nums.length?nums[nums.length-1]:0,miss=[];
+    if(mx&&mx<=300)for(let t=1;t<mx;t++)if(!nums.includes(t))miss.push(t);
+    const n=x.books.length,total=Math.max(n,mx),rated=x.books.filter(b=>+b.rating>0),avg=rated.length?rated.reduce((t,b)=>t+b.rating,0)/rated.length:0;
+    const byT=[...x.books].sort((a,b)=>(a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome));
+    return{_ser:1,key:x.key,name:x.name,n,total,done:n>=total,avg,lus:x.books.filter(b=>b.status==="lu").length,miss,cov:byT.find(b=>b.img)||byT[0],l:lt2(x.name),sc}});
+}
+const serRow=x=>`<div class="srt" data-sn="${esc(x.key)}" ${x.solo?`data-id="${esc(x.solo)}" `:""}data-sc="${x.sc}" data-l="${x.l}"><div class="srt-c">${cover(x.cov)}</div><div class="srt-m"><b>${esc(x.name)}</b>${starsOf(x.avg)}</div><div class="srt-n${x.done?" ok":""}">${x.n}/${x.total}</div><div class="srt-bar"><u style="width:${Math.min(100,Math.round(x.n*100/x.total))}%"></u></div></div>`;
+let serCur=null;
+function fillSer(){
+  const {key,sc}=serCur,tg=(a,t)=>a.map(b=>({...b,_s:t})),pool=sc==="me"?tg(mine,"me"):sc==="fam"?tg(fam,"fam"):[...tg(mine,"me"),...tg(fam,"fam")];
+  const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
+  if(!L.length){$("#serd").close();return}
+  const it=serItems(L,sc)[0];
+  $("#serc").innerHTML=`<h3 class="dtt">${esc(it.name)}</h3><div class="mu" style="text-align:center;margin-top:4px">${it.n}/${it.total} tome${it.total>1?"s":""}${it.lus?" · "+it.lus+" lu"+(it.lus>1?"s":""):""}</div>`
+    +(it.miss.length?`<div class="chips dch" style="justify-content:center"><span class="chip warn">Manque : T${it.miss.slice(0,12).join(", T")}${it.miss.length>12?"…":""}</span></div>`:"")
+    +`<div class="grid">${cards(L,sc,"")}</div>`;
+}
+function openSer(key,sc){serCur={key,sc};fillSer();if(!$("#serd").open)$("#serd").showModal()}
 function cards(arr,scope,emptyMsg){
   if(!arr.length)return `<div class="empty" style="grid-column:1/-1">${emptyMsg}</div>`;
-  return arr.map(b=>b._h?`<div class="sgh"><b>${esc(b._h)}</b><span>${b.n} livre${b.n>1?"s":""}</span></div>`:`<div class="tile${selMode&&sel.has(b.id)?" sel":""}${selMode&&b.by!==uid?" nosel":""}" data-s="${b._s||scope}" data-id="${esc(b.id)}" data-l="${lt(b)}">${cover(b)}${info(b)}</div>`).join("");
+  return arr.map(b=>b._ser?serRow(b):b._h?`<div class="sgh"><b>${esc(b._h)}</b><span>${b.n} livre${b.n>1?"s":""}</span></div>`:`<div class="tile${selMode&&sel.has(b.id)?" sel":""}${selMode&&b.by!==uid?" nosel":""}" data-s="${b._s||scope}" data-id="${esc(b.id)}" data-l="${lt(b)}">${cover(b)}${info(b)}</div>`).join("");
 }
 const CH=48;
 function setCards(el,arr,scope,msg){el._rest=arr.slice(CH);el._scope=scope;el.innerHTML=cards(arr.slice(0,CH),scope,msg);requestAnimationFrame(chk)}
@@ -443,9 +485,16 @@ function render(){
     const q=$("#q").value.trim().toLowerCase(),ct=catSel,src=tab==="me"?mine:fam;
     const L=src.filter(b=>(!F.st||b.status===F.st)&&(!ct||b.cat===ct)&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
     curL=L;let D=L;
-    if(F.s==="series"&&L.length){D=[];const g={};L.forEach(b=>{const k=skey(b);g[k]=(g[k]||0)+1});let last=null;L.forEach(b=>{const k=skey(b);if(k!==last){last=k;D.push({_h:b.series||"Sans série",n:g[k]})}D.push(b)})}
+    document.querySelector("#cats [data-s]").classList.toggle("on",F.s==="series");
+    const rows=(F.s==="series"||ct==="bd")&&L.length&&!selMode;let hv=null;
+    if(rows){
+      const keys=[...new Set(L.filter(b=>b.series).map(skey))],all=serItems(src.filter(b=>b.series&&keys.includes(skey(b))),tab),ns=L.filter(b=>!b.series),ser=keys.map(k=>all.find(x=>x.key===k)).filter(Boolean);
+      if(ct==="bd")D=[...ser,...ns.map(b=>soloItem(b,tab))].sort((a,b)=>a.name.localeCompare(b.name,"fr",{numeric:true}));
+      else D=[...ser,...(ns.length?[{_h:"Sans série",n:ns.length},...ns]:[])];
+      hv=D.filter(x=>!x._h).map(x=>x._ser?x.l:lt(x));
+    }else if(F.s==="series"&&L.length){D=[];const g={};L.forEach(b=>{const k=skey(b);g[k]=(g[k]||0)+1});let last=null;L.forEach(b=>{const k=skey(b);if(k!==last){last=k;D.push({_h:b.series||"Sans série",n:g[k]})}D.push(b)})}
     setCards($("#list"),D,tab,src.length?"Aucun résultat.":(tab==="me"?"Ta bibliothèque privée est vide.":"La bibliothèque familiale est vide."));
-    buildIdx(L);
+    buildIdx(L,hv);
   }else if(tab==="exp"){
     const q=$("#qe").value.trim().toLowerCase();
     if(q){
@@ -459,13 +508,14 @@ function render(){
       const cur=allb.filter(b=>b.status==="encours").slice(0,6),fav=fam.filter(b=>(b.rating||0)>=4).sort((a,b)=>b.rating-a.rating).slice(0,6);
       const st=seriesStats(allb),nxt=st.filter(x=>x.next).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,9).map(x=>x.next),
         idl=ideaList(allb),idHtml=idl.filter(g=>g.items.length).map(g=>`<h2>${esc(g.name)}</h2><div class="${gcls()}">${g.items.map(i=>`<div class="tile" data-i="${i._k}">${cover(i)}${info(i)}</div>`).join("")}</div>`).join(""),
-        sl=st.filter(x=>x.n>=2).sort((a,b)=>(b.miss.length>0)-(a.miss.length>0)||a.name.localeCompare(b.name,"fr")),shown=serAll?sl:sl.slice(0,8),
-        srHtml=sl.length?`<h2>Mes séries</h2>`+shown.map(x=>`<div class="set srow" data-sr="${esc(x.name)}"><div><b>${esc(x.name)}</b><div class="mu">${x.n} tome${x.n>1?"s":""} · ${x.lus} lu${x.lus>1?"s":""}${x.miss.length?" · manque T"+x.miss.slice(0,6).join(", T")+(x.miss.length>6?"…":""):""}</div></div><span class="mu">›</span></div>`).join("")+(sl.length>8?`<button class="btn ghost sm" id="srmore" type="button" style="margin-top:8px">${serAll?"Réduire":"Voir toutes les séries ("+sl.length+")"}</button>`:""):"";
+        sl=serItems(allb,"all").filter(x=>x.n>=2).sort((a,b)=>(b.miss.length>0)-(a.miss.length>0)||a.name.localeCompare(b.name,"fr")),shown=serAll?sl:sl.slice(0,8),
+        srHtml=sl.length?`<h2>Mes séries</h2><div class="srl">${shown.map(serRow).join("")}</div>`+(sl.length>8?`<button class="btn ghost sm" id="srmore" type="button" style="margin-top:8px">${serAll?"Réduire":"Voir toutes les séries ("+sl.length+")"}</button>`:""):"";
       $("#exp").innerHTML=(allb.length?'<button class="btn" id="surp">Surprends-moi</button>':"")+(cur.length?sec("Reprendre ma lecture",cur,""):"")+(nxt.length?sec("À lire ensuite",nxt,""):"")+idHtml+'<button class="btn ghost sm" id="ideamore" type="button" style="margin-top:12px">Autres idées</button>'+srHtml+(fav.length?sec("Coups de cœur de la famille",fav,""):"")+sec("Derniers ajouts de la famille",rec,"Rien pour l’instant.")+sec("Disponibles à emprunter",dispo,"Aucun livre disponible.")+(recos.length?`<h2>Recommandations pour vous</h2><div class="${gcls()}">${recos.map((r,i)=>`<div class="tile" data-r="${i}">${cover(r)}${info(r)}</div>`).join("")}</div>`:"");
       loadRecos();
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
   document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
+  if(serCur&&$("#serd").open)fillSer();
 }
 
 function openDlg(b,w){
@@ -664,7 +714,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v23 · 08/12/2026";
+const APP_VERSION="v25 · 08/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1014,7 +1064,7 @@ function onTile(e){
   if(e.target.closest("#surp")){surprise();return}
   if(e.target.closest("#ideamore")){ideaSeed++;render();return}
   if(e.target.closest("#srmore")){serAll=!serAll;render();return}
-  const sr=e.target.closest("[data-sr]");if(sr){$("#q").value=sr.dataset.sr;$("#q").dispatchEvent(new Event("input"));tab=fam.some(b=>b.series===sr.dataset.sr)?"fam":"me";render();scrollTo(0,0);return}
+  const sr=e.target.closest(".srt");if(sr){if(sr.dataset.id)openDet(sr.dataset.sc,sr.dataset.id);else openSer(sr.dataset.sn,sr.dataset.sc);return}
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
 function openIdea(k){
   const [g,i]=k.split("-").map(Number),it=IDEAS[g]&&IDEAS[g][2][i];if(!it)return;curDet=null;
@@ -1025,6 +1075,7 @@ function openIdea(k){
   $("#det").showModal();
 }
 $("#list").onclick=onTile;$("#exp").onclick=onTile;
+$("#serd").onclick=e=>{if(e.target===$("#serd")||e.target.closest("#serx"))$("#serd").close();else onTile(e)};
 $("#detx").onclick=()=>$("#det").close();
 $("#det").onclick=e=>{if(e.target===$("#det")){$("#det").close();return}if(e.target.closest("button[data-a]")){$("#det").close();onAct(e)}};
 $("#nav").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){selMode=false;sel=new Set();tab=b.dataset.t;render();if(tab==="set")loadAdmin();scrollTo(0,0)}};
@@ -1050,7 +1101,7 @@ $("#adm").onclick=async e=>{const b=e.target.closest("[data-ad]");if(!b||!me.adm
     else if(a==="cs")await ok(sb.rpc("admin_set_can_share",{target:id,val:b.checked}));
     else if(a==="sg")await ok(sb.rpc("admin_set_signups",{val:!signupsOpen}));
     await loadAdmin();await load();
-  }catch(err){alert("Action impossible.");loadAdmin()}};$("#cats").onclick=e=>{const b=e.target.closest("button[data-c]");if(!b)return;catSel=catSel===b.dataset.c?"":b.dataset.c;document.querySelectorAll("#cats button").forEach(x=>x.classList.toggle("on",x.dataset.c===catSel));render()};$("#qe").oninput=render;
+  }catch(err){alert("Action impossible.");loadAdmin()}};$("#cats").onclick=e=>{const sb2=e.target.closest("button[data-s]");if(sb2){F.s=F.s==="series"?"title":"series";$("#fc").textContent=nF()?" ("+nF()+")":"";render();scrollTo(0,0);return}const b=e.target.closest("button[data-c]");if(!b)return;catSel=catSel===b.dataset.c?"":b.dataset.c;document.querySelectorAll("#cats button").forEach(x=>x.classList.toggle("on",x.dataset.c===catSel));render()};$("#qe").oninput=render;
 const QUOTES=[
 ["Lisez pour vivre.","Gustave Flaubert"],
 ["Il faut cultiver notre jardin.","Voltaire"],
