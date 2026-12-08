@@ -75,7 +75,6 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 #zbar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 12px;z-index:3;cursor:default}
 #zbar[hidden]{display:none}
 #zbar .btn{box-shadow:0 2px 10px rgba(0,0,0,.18)}
-.srow{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
 .camv{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
 #camvid{width:100%;height:100%;object-fit:cover;display:block}
 .camv::after{content:"";position:absolute;left:8%;right:8%;top:28%;bottom:28%;border:2px solid rgba(255,255,255,.85);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
@@ -159,7 +158,7 @@ dialog input,dialog select{width:100%}
 .lb{display:block;margin:10px 0 3px;font-size:.85rem;color:var(--mute)}
 dialog textarea{width:100%}
 .bar2{height:8px;border-radius:5px;background:var(--chip);overflow:hidden}.bar2>i{display:block;height:100%;background:var(--acc2)}
-.srow{display:flex;justify-content:space-between;font-size:.85rem;margin:8px 0 3px}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.85rem;margin:8px 0 3px}.set.srow{cursor:pointer}
 .sh{margin:18px 0 6px;font-size:.95rem;color:var(--mute);font-weight:normal}
 .mu{color:var(--mute);font-size:.85rem}
 input[type=checkbox]{width:auto;padding:0}
@@ -218,7 +217,7 @@ input[type=checkbox]{width:auto;padding:0}
     <div id="cv_s" class="mu" style="margin-top:6px"><b>Chercher les couvertures manquantes</b> : trouve les couvertures des livres qui n’en ont pas (par ISBN, puis par titre). <b>Enregistrer les couvertures ajoutées / modifiées</b> : copie dans ton Supabase les images ajoutées à la main, par photo, collage ou lien, sans rien chercher ni remplacer.</div>
     <label class="lb" style="margin-top:16px">Synopsis manquants</label>
     <div class="acts"><button class="btn ghost sm" id="en_b" type="button">Chercher les synopsis</button><button class="btn ghost sm" id="en_c" type="button">Retirer les synopsis non français</button><button class="btn ghost sm" id="en_x" type="button" hidden>Arrêter</button></div>
-    <div id="en_s" class="mu" style="margin-top:6px">Les couvertures s’affichent automatiquement d’après l’ISBN. Ici, on cherche seulement les synopsis.</div>
+    <div id="en_s" class="mu" style="margin-top:6px">Cherche un synopsis en français (Google Books, Open Library, Wikipédia) pour les livres qui n’en ont pas.</div>
     <label class="lb" style="margin-top:16px">Exporter en CSV</label>
     <div class="row"><select id="ex_w"><option value="me">Mes livres privés</option><option value="fam">Bibliothèque familiale</option><option value="all">Tout</option></select><button class="btn ghost sm" id="ex_b" type="button" style="flex:none">Exporter</button></div>
   </div>
@@ -356,7 +355,7 @@ async function start(session){
 }
 async function auth(up){
   const e=$("#a_e").value.trim(),p=$("#a_p").value,n=$("#a_n").value.trim(),m=$("#a_m");m.textContent="";
-  if(!sb){m.textContent="Renseigne SUPABASE_URL et SUPABASE_KEY dans index.html.";return}
+  if(!sb){m.textContent="Configuration manquante : vérifie config.js (url et key Supabase).";return}
   if(!e||p.length<6){m.textContent="E-mail et mot de passe (6 caractères min.) requis.";return}
   const r=up?await sb.auth.signUp({email:e,password:p,options:{data:{name:n||e.split("@")[0]}}}):await sb.auth.signInWithPassword({email:e,password:p});
   if(r.error)m.textContent=/database error/i.test(r.error.message)?"Les inscriptions sont fermées.":r.error.message;
@@ -433,33 +432,13 @@ function setCards(el,arr,scope,msg){el._rest=arr.slice(CH);el._scope=scope;el.in
 function more(el,all){if(!el||!el._rest||!el._rest.length)return;const n=all?el._rest.length:CH;el.insertAdjacentHTML("beforeend",cards(el._rest.slice(0,n),el._scope,""));el._rest=el._rest.slice(n)}
 function chk(){for(const el of [$("#list"),$("#expres")]){let g=0;while(el&&el._rest&&el._rest.length&&el.getBoundingClientRect().bottom<innerHeight*2.5&&g++<20)more(el)}}
 let tk=0;addEventListener("scroll",()=>{if(!tk){tk=1;requestAnimationFrame(()=>{tk=0;chk()})}},{passive:true});
-function cardFull(arr,scope,emptyMsg){
-  if(!arr.length)return `<div class="empty" style="grid-column:1/-1">${emptyMsg}</div>`;
-  return arr.map(b=>{
-    const s=b._s||scope;
-    let chips=(b.series?`<span class="chip">${esc(b.series)}${b.tome!=null?" · T"+b.tome:""}</span>`:"")+`<span class="chip">${ST[b.status]||"À lire"}</span>`+(CATS[b.cat]?`<span class="chip">${CATS[b.cat]}</span>`:"");
-    if(+b.rating)chips+=`<span class="chip stars">${"★".repeat(b.rating)}</span>`;
-    if(s==="fam"){chips+=`<span class="chip">ajouté par ${esc(who(b.by))}</span>`;
-      if(b.borrowedBy)chips+=`<span class="chip warn">chez ${esc(who(b.borrowedBy))}</span>`}
-    else if(scope==="all")chips+=`<span class="chip">privé</span>`;
-    const d=`data-s="${s}" data-id="${esc(b.id)}"`;
-    let acts=b.by===uid?`<button class="btn sm ghost" data-a="edit" ${d}>Modifier</button>`:"";
-    if(s==="me"&&me.can)acts+=`<button class="btn sm ghost" data-a="share" ${d}>Partager</button>`;
-    else{
-      if(!b.borrowedBy)acts+=`<button class="btn sm" data-a="borrow" ${d}>Emprunter</button>`;
-      else if(b.borrowedBy===uid)acts+=`<button class="btn sm" data-a="ret" ${d}>Rendre</button>`;
-      if(b.by===uid)acts+=`<button class="btn sm ghost" data-a="priv" ${d}>Rendre privé</button>`;
-    }
-    if(b.by===uid)acts+=`<button class="btn sm ghost" data-a="del" ${d}>Supprimer</button>`;
-    return `<div class="book">${cover(b)}<div class="bd"><h3>${esc(b.title)}</h3><div class="au">${esc(b.author||"Auteur inconnu")}</div><div class="chips">${chips}</div><div class="acts">${acts}</div></div></div>`}).join("");
-}
 const byTitle=(a,b)=>(a.title||"").localeCompare(b.title||"","fr",{numeric:true});
 const match=(b,q)=>!q||((b.title||"")+" "+(b.author||"")+" "+(b.series||"")).toLowerCase().includes(q);
 
 function render(){
   ["lib","exp","set"].forEach(v=>$("#v-"+v).hidden=v!==(tab==="fam"||tab==="me"?"lib":tab));
   const lib=tab==="fam"||tab==="me";$("#selbtn").hidden=!lib;$("#selbtn").classList.toggle("on",selMode&&lib);$("#selbar").hidden=!(selMode&&lib);if(selMode&&lib)updSel();
-  $("#add").hidden=tab==="set"||tab==="adm"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set"||tab==="adm";$("#list").className=gcls();
+  $("#add").hidden=tab==="set"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set";$("#list").className=gcls();
   if(tab==="fam"||tab==="me"){
     const q=$("#q").value.trim().toLowerCase(),ct=catSel,src=tab==="me"?mine:fam;
     const L=src.filter(b=>(!F.st||b.status===F.st)&&(!ct||b.cat===ct)&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
@@ -498,14 +477,13 @@ function openDlg(b,w){
   $("#f_s").value=b?b.status||"alire":"alire";$("#f_r").value=b?b.rating||0:0;
   $("#f_w").value=(w==="me"||!me.can)?"me":"fam";$("#f_w").disabled=!!b||!me.can;
   $("#f_c").value=b?(b.cat||"poche"):lastCat();curImg=b&&b.img||"";$("#f_i").value=b&&b.isbn||"";$("#f_y").value=b&&b.synopsis||"";showPv();
-  catTouched=false;catAuto=false;
   $("#codebtn").hidden=!!b;$("#batchbtn").hidden=!!b;$("#delbtn").hidden=!b||demo;
   $("#scst").textContent=b?"":"Scanne le code-barres pour retrouver le livre, sa jaquette, son synopsis et son format.";
-  document.querySelector(`input[name=col][value="${b&&b.color||COLORS[0]}"]`).checked=true;
+  {const c=b&&COLORS.includes(b.color)?b.color:COLORS[0],r=[...document.querySelectorAll("input[name=col]")].find(x=>x.value===c);if(r)r.checked=true}
   $("#dlg").showModal();
 }
-let curImg="",catSel="",curIsbn="",catTouched=false,catAuto=false;
-$("#f_c").onchange=()=>{catTouched=true;if(!editing)saveCat($("#f_c").value)};
+let curImg="",catSel="";
+$("#f_c").onchange=()=>{if(!editing)saveCat($("#f_c").value)};
 
 function showPv(){$("#pv").innerHTML=curImg?`<img class="cov" alt="" src="${esc(curImg)}">`:""}
 function shrink(f,mx,my){return new Promise((ok,ko)=>{const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const r=Math.min(1,(mx||300)/im.width,(my||440)/im.height),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(bl=>{const fr=new FileReader();fr.onload=()=>ok({url:fr.result,blob:bl});fr.readAsDataURL(bl)},"image/jpeg",.72)};im.onerror=ko;im.src=u})}
@@ -552,9 +530,8 @@ function isPh(bm){try{const W=20,H=30,c=document.createElement("canvas");c.width
   let wh=0;for(let i=0;i<d.length;i+=4)if(Math.min(d[i],d[i+1],d[i+2])>212)wh++;
   if(wh/n>.88)return true; /* fond blanc quasi uni = « image not available » */
   return sat<.26&&m>100&&m<215&&sd<32}catch(_){return false}}
-const PXS=u=>"https://wsrv.nl/?url="+encodeURIComponent(u)+"&w=300&h=450&fit=inside&we&output=jpg&q=82";
 /* vraie couverture = image chargée, assez grande, et qui n'est pas la fausse image grise */
-async function imgReal(u){try{const r=await fetch(PXS(u));if(!r.ok)return false;const bl=await r.blob();if(!/image/.test(bl.type)||bl.size<2500)return false;const bm=await createImageBitmap(bl);return bm.width>=80&&bm.height>=100&&!isPh(bm)}catch(_){return imgOk(u)}}
+async function imgReal(u){try{const r=await fetch(PX(u));if(!r.ok)return false;const bl=await r.blob();if(!/image/.test(bl.type)||bl.size<2500)return false;const bm=await createImageBitmap(bl);return bm.width>=80&&bm.height>=100&&!isPh(bm)}catch(_){return imgOk(u)}}
 $("#file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{curImg=(await shrink(f)).url;showPv();say("Photo enregistrée comme jaquette.")}catch(_){say("Image illisible.")}};
 function loadZX(){return window.ZXing?Promise.resolve():new Promise((ok,ko)=>{const t=document.createElement("script");t.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";t.onload=ok;t.onerror=ko;document.head.appendChild(t)})}
 async function readCode(f){
@@ -578,22 +555,26 @@ async function readCode(f){
 }
 const strip=h=>String(h||"").replace(/<br\s*\/?>/gi," ").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,1500);
 const enc=encodeURIComponent;
+const STOPW=new Set(["le","la","les","l","de","du","des","d","un","une","et","au","aux","en","the","of","and","tome","t","vol","volume","no","n"]);
 const norm=s=>String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-const simT=(a,b)=>{a=norm(a);b=norm(b);return !!a&&!!b&&(a.includes(b)||b.includes(a))};
-async function jget(u){try{const r=await fetch(u);return r.ok?await r.json():null}catch(_){return null}}
+const toks=s=>norm(s).split(" ").filter(w=>w&&!STOPW.has(w));
+const likeT=(a,b)=>{const x=toks(a),y=toks(b);if(!x.length||!y.length)return false;const [m,l]=x.length<=y.length?[x,y]:[y,x];return m.filter(w=>l.includes(w)).length/m.length>=.7};
+const simT=(a,b)=>{const x=norm(a),y=norm(b);return !!x&&!!y&&(x.includes(y)||y.includes(x)||likeT(a,b))};
+const albumOf=t=>{t=String(t||"");const p=t.split(" - ");return p.length>1?p.slice(1).join(" - ").trim():t.trim()};
+let netErr=0; /* compte les refus des sources (limite de requêtes, coupure) */
+async function jget(u){try{const r=await fetch(u,{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined});if(!r.ok){if(r.status===429||r.status>=500)netErr++;return null}return await r.json()}catch(_){if(!navigator.onLine)netErr++;return null}}
 const gimg=v=>((v.imageLinks&&(v.imageLinks.thumbnail||v.imageLinks.smallThumbnail))||"").replace("http://","https://").replace("&edge=curl","");
 const cm=s=>{const m=String(s||"").match(/[\d.,]+/g);if(!m)return 0;const n=m.slice(0,2).map(x=>parseFloat(x.replace(",","."))||0),h=Math.max(...n);return /in/i.test(s)?h*2.54:h};
 function gmap(v){const ids=v.industryIdentifiers||[],m={title:(v.title||"")+(v.subtitle?" : "+v.subtitle:""),author:(v.authors||[]).join(", "),img:gimg(v),synopsis:strip(v.description),isbn:((ids.find(x=>x.type==="ISBN_13")||ids[0]||{}).identifier)||"",publisher:v.publisher||"",year:parseInt(v.publishedDate)||0,pages:v.pageCount||0,cats:(v.categories||[]).join(" "),height:cm((v.dimensions||{}).height)};m.cat=guessCat(m);return m}
-try{localStorage.removeItem("booky-gkey")}catch(_){}
 /* synopsis en anglais ? (on veut du français) */
 function isEn(t){t=String(t||"");const c=r=>(t.match(r)||[]).length,
-  fr=c(/\b(le|la|les|des|et|un|une|du|est|dans|pour|qui|que|sur|avec|son|sa|ses|au|aux|par|il|elle|ils)\b/gi),
-  o=[/\b(the|and|of|is|with|his|her|their|they|who|when|which|from|that|this|are|was|has|have|will)\b/gi,
+  fr=c(/\b(le|la|les|des|et|un|une|du|est|dans|pour|qui|que|sur|avec|son|sa|ses|au|aux|par|elle|ils|ce|cette|mais|ou|ne|pas|sont|leur|nous|vous|il)\b/gi),
+  o=[/\b(the|and|of|is|with|his|her|their|they|who|when|which|from|that|this|are|was|has|have|will|to|in|by|for|but|not|he|she)\b/gi,
      /\b(der|die|das|und|ist|nicht|mit|ein|eine|sich|von|zu|den|dem|auf|für|er|sie|wird|werden|auch|als|bei)\b/gi,
-     /\b(el|los|las|y|que|de|en|un|una|por|con|para|es|su|sus|del|al|se|lo)\b/gi,
-     /\b(il|lo|gli|che|di|un|una|per|con|sono|della|del|nel|alla|suo|sua|come)\b/gi,
-     /\b(de|het|een|en|van|dat|die|niet|met|zijn|voor|op|ook|maar|wordt)\b/gi,
-     /\b(os|as|e|que|do|da|em|um|uma|para|com|não|mais|dos|das|seu|sua)\b/gi].map(c);
+     /\b(el|los|las|por|con|para|del|una|sus|pero|como|más|está)\b/gi,
+     /\b(gli|che|sono|della|del|nel|alla|suo|sua|come|per|più|anche|dello|delle|nella)\b/gi,
+     /\b(het|een|dat|niet|zijn|voor|ook|maar|wordt|aan|naar|bij)\b/gi,
+     /\b(os|do|da|em|um|uma|com|não|dos|das|seu|sua|pelo|pela|também|você)\b/gi].map(c);
   const m=Math.max(...o);return m>=4&&m>fr*1.3}
 /* « Aslak - Tome 2 - Le mât », « Aslak T.2 » -> série Aslak, tome 2, titre « Aslak T2 - Le mât du milieu » */
 function splitSeries(t){t=String(t||"").trim();
@@ -601,7 +582,7 @@ function splitSeries(t){t=String(t||"").trim();
   if(!m)return null;const ser=m[1].replace(/[\s,:–-]+$/,"").trim();if(ser.length<2)return null;
   const rest=m[3].trim();return{series:ser,tome:parseInt(m[2],10),title:ser+" T"+parseInt(m[2],10)+(rest?" - "+rest:"")}}
 async function gbooks(q,n){const j=await jget("https://www.googleapis.com/books/v1/volumes?maxResults="+(n||6)+"&q="+q);return((j&&j.items)||[]).map(i=>gmap(i.volumeInfo||{}))}
-async function gbook(q){const a=await gbooks(q,6);if(!a.length)return null;const r={...a[0]};if(!r.synopsis){const s=a.find(x=>x.synopsis&&simT(x.title,r.title));if(s)r.synopsis=s.synopsis}return r}
+async function gbook(q,want){let a=await gbooks(q,6);if(want)a=a.filter(x=>simT(x.title,want)||simT(x.title,albumOf(want)));if(!a.length)return null;const r={...a[0]};if(!r.synopsis){const s=a.find(x=>x.synopsis&&simT(x.title,r.title));if(s)r.synopsis=s.synopsis}return r}
 const descOf=d=>!d?"":typeof d==="string"?d:d.value||"";
 async function olIsbn(isbn){
   const e=await jget("https://openlibrary.org/isbn/"+isbn+".json");if(!e)return null;
@@ -633,12 +614,11 @@ async function findInfo({isbn,title,author,light}){
   let g=null,o=null,od=null;
   if(isbn&&light){g=await gbook("isbn:"+isbn);if(!(g&&g.img&&g.synopsis))[o,od]=await Promise.all([olIsbn(isbn),olData(isbn)])}
   else if(isbn)[g,o,od]=await Promise.all([gbook("isbn:"+isbn),olIsbn(isbn),olData(isbn)]);
-  if(!g&&(title||(od&&od.title)))g=await gbook("intitle:"+enc(title||od.title)+((author||(od&&od.author))?"+inauthor:"+enc(author||od.author):""));
+  if(!g&&(title||(od&&od.title)))g=await gbook("intitle:"+enc(title||od.title)+((author||(od&&od.author))?"+inauthor:"+enc(author||od.author):""),title||od.title);
   const t=(g&&g.title)||(od&&od.title)||title||"",a=(g&&g.author)||(od&&od.author)||author||"";
   const fr=x=>x&&!isEn(x)?x:"";
   let syn=fr(g&&g.synopsis)||fr(o&&o.synopsis)||"";
-  if(!syn&&t&&!light){const l=await gbooks("intitle:"+enc(t)+(a?"+inauthor:"+enc(a):"")+"&langRestrict=fr",8);const x=l.find(x=>fr(x.synopsis)&&simT(x.title,t));if(x)syn=x.synopsis}
-  if(!syn&&t&&!light)syn=fr(await olSyn(t,a));
+  if(!syn&&t&&!light)syn=await synMore(t,a);
   let img="";
   const i10=isbn?isbn10(String(isbn).replace(/[^0-9Xx]/g,"")):"";
   if(i10){const u="https://m.media-amazon.com/images/P/"+i10+".01.L.jpg";if(await imgReal(u))img=u} /* 1) Amazon */
@@ -650,6 +630,30 @@ async function findInfo({isbn,title,author,light}){
   const sp=splitSeries(t);
   return{title:sp?sp.title:t,series:sp?sp.series:null,tome:sp?sp.tome:null,author:a,synopsis:syn,img,isbn:(g&&g.isbn)||isbn||"",cat:guessCat(meta),found:!!(g||o||od)};
 }
+async function wikiSyn(title,author){
+  const j=await jget("https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&gsrsearch="+enc(title+(author?" "+author:""))+"&prop=extracts&exintro=1&explaintext=1&exchars=1200&redirects=1");
+  const ps=Object.values((j&&j.query&&j.query.pages)||{}).sort((x,y)=>x.index-y.index),an=norm(author||"").split(" ").filter(w=>w.length>2);
+  for(const p of ps){
+    const nm=String(p.title||"").replace(/\s*\(.*\)\s*$/,""),ex=String(p.extract||"").trim();
+    if(!ex||!simT(nm,title)||!/\b(roman|livre|album|bande dessinée|manga|recueil|essai|ouvrage|nouvelle|conte|pièce|œuvre|oeuvre|série)\b/i.test(ex.slice(0,300)))continue;
+    if(an.length&&!an.some(w=>norm(ex).includes(w)))continue;
+    return strip(ex);
+  }
+  return"";
+}
+/* synopsis en français quand l'ISBN ne suffit pas : Google Books (fr), Open Library, puis Wikipédia */
+async function synMore(t,a){
+  const fr=x=>x&&!isEn(x)?x:"",au=String(a||"").split(/,|&| et /)[0].trim(),ti=[...new Set([t,albumOf(t)].filter(x=>x&&x.length>1))];
+  for(const x of ti){const l=await gbooks("intitle:"+enc(x)+(au?"+inauthor:"+enc(au):"")+"&langRestrict=fr",8),h=l.find(y=>fr(y.synopsis)&&simT(y.title,x));if(h)return h.synopsis}
+  for(const x of ti){const r=fr(await olSyn(x,au));if(r)return r}
+  return fr(await wikiSyn(albumOf(t)||t,au));
+}
+/* recherche réservée aux synopsis : pas d'image, donc beaucoup plus rapide */
+async function findSyn(b){
+  const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,""),fr=x=>x&&!isEn(x)?x:"";let s="";
+  if(isbn){const l=await gbooks("isbn:"+isbn,3),x=l.find(y=>fr(y.synopsis));if(x)s=x.synopsis;if(!s){const o=await olIsbn(isbn);if(o)s=fr(o.synopsis)}}
+  return s||await synMore(b.title,b.author);
+}
 async function lookup(isbn){
   isbn=String(isbn).replace(/[^0-9Xx]/g,"");if(!isbn){say("Saisis ou scanne un ISBN.");return}
   $("#f_i").value=isbn;say("Recherche du livre…");
@@ -657,11 +661,10 @@ async function lookup(isbn){
   if(r.title){$("#f_t").value=r.title.slice(0,120);$("#f_a").value=(r.author||"").slice(0,80);if(r.series&&!$("#f_se").value){$("#f_se").value=r.series;$("#f_to").value=r.tome}}
   if(r.synopsis&&!$("#f_y").value)$("#f_y").value=r.synopsis;
   if(r.img&&!curImg){curImg=r.img;showPv()}
-  
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v22 · 15/11/2026";
+const APP_VERSION="v23 · 08/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -670,7 +673,6 @@ const lastCat=()=>{
   const n=[...mine,...fam].filter(b=>b.by===uid&&CATOK.includes(b.cat)).sort((a,b)=>(b.at||0)-(a.at||0))[0];/* à défaut : catégorie du dernier livre ajouté */
   return n?n.cat:"poche"};
 const saveCat=c=>{if(!CATOK.includes(c))return;memCat=c;try{localStorage.setItem("booky-lastcat",c)}catch(_){}};
-const ISBNRE=/^(97[89]\d{10}|\d{9}[\dXx])$/;
 /* un code n'est accepté que si sa clé de contrôle est bonne : évite les fausses lectures de la caméra */
 function isbnOk(c){c=String(c||"").replace(/[^0-9Xx]/g,"");
   if(/^97[89]\d{10}$/.test(c)){let t=0;for(let i=0;i<12;i++)t+=+c[i]*(i%2?3:1);return (10-t%10)%10===+c[12]}
@@ -886,7 +888,7 @@ async function loadRecos(){
   recos=out.slice(0,12);render();
 }
 function openReco(i){
-  const r=recos[i];if(!r)return;
+  const r=recos[i];if(!r)return;curDet=null;
   $("#detc").innerHTML=`<div class="book">${cover(r)}<div class="bd"><h3>${esc(r.title)}</h3><div class="au">${esc(r.author)}</div><div class="acts" style="margin-top:10px"><button class="btn sm" id="ra_me">Ajouter à mes livres</button>${me.can?'<button class="btn sm ghost" id="ra_fam">Ajouter à la famille</button>':""}</div></div></div>`+(r.synopsis?`<p class="syn">${esc(r.synopsis)}</p>`:"");
   const add=async sh=>{try{await ok(sb.from("books").insert({title:r.title,author:r.author,status:"alire",rating:0,color:COLORS[Math.floor(Math.random()*COLORS.length)],cat:r.cat||"poche",img:r.img,isbn:r.isbn,synopsis:r.synopsis,shared:sh}));$("#det").close();await load()}catch(e){alert("Ajout impossible pour le moment.")}};
   $("#ra_me").onclick=()=>add(false);const rf=$("#ra_fam");if(rf)rf.onclick=()=>add(true);
@@ -898,11 +900,11 @@ $("#add").onclick=()=>{if(db)openDlg(null,tab==="me"?"me":"fam")};
 $("#cancel").onclick=()=>$("#dlg").close();
 $("#save").onclick=async()=>{
   const title=$("#f_t").value.trim();if(!title){$("#f_t").focus();return}
+  if($("#save").disabled)return;$("#save").disabled=true;$("#save").textContent="Enregistrement…";
   const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:$("#f_to").value===""?null:parseInt($("#f_to").value)};
   {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}}
   if(/^data:/.test(data.img)&&!demo){try{const bl=await (await fetch(data.img)).blob();data.img=await upImg(bl,"p-"+(editing?editing.id:"n")+"-"+Date.now().toString(36)+".jpg")}catch(_){}}
-  const needCat=false;
-  if(!editing&&(!data.img||!data.synopsis||needCat)){$("#save").disabled=true;try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn;if(needCat&&r.cat)data.cat=r.cat}catch(_){}}
+  if(!editing&&(!data.img||!data.synopsis)){try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn}catch(_){}}
   if(!editing)saveCat(data.cat);
   try{
     if(editing)await sbw(d=>sb.from("books").update(d).eq("id",editing.id),data);
@@ -911,12 +913,11 @@ $("#save").onclick=async()=>{
     await load();
     $("#dlg").close();
   }catch(e){alert("Impossible d’enregistrer pour le moment.")}
-  $("#save").disabled=false;
+  $("#save").disabled=false;$("#save").textContent="Enregistrer";
 };
 async function onAct(e){
   const bt=e.target.closest("button[data-a]");if(!bt||!db)return;
   const {id,s,a}=Object.assign({},bt.dataset),b=(s==="me"?mine:fam).find(x=>x.id===id);if(!b)return;
-  const {id:_i,_s,...rest}=b;
   try{
     if(a==="edit")openDlg(b,s);
     else if(a==="del"){if(confirm("Supprimer « "+b.title+" » ?")){await ok(sb.from("books").delete().eq("id",id));await rmFiles([b])}}
@@ -1016,10 +1017,10 @@ function onTile(e){
   const sr=e.target.closest("[data-sr]");if(sr){$("#q").value=sr.dataset.sr;$("#q").dispatchEvent(new Event("input"));tab=fam.some(b=>b.series===sr.dataset.sr)?"fam":"me";render();scrollTo(0,0);return}
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
 function openIdea(k){
-  const [g,i]=k.split("-").map(Number),it=IDEAS[g]&&IDEAS[g][2][i];if(!it)return;
+  const [g,i]=k.split("-").map(Number),it=IDEAS[g]&&IDEAS[g][2][i];if(!it)return;curDet=null;
   const r={title:it[0],author:it[1],cat:IDEAS[g][1],color:COLORS[hash(it[0])%COLORS.length]};
   $("#detc").innerHTML=`<div class="book">${cover(r)}<div class="bd"><h3>${esc(r.title)}</h3><div class="au">${esc(r.author)}</div><div class="mu" style="margin-top:6px">${esc(IDEAS[g][0])}</div><div class="acts" style="margin-top:10px"><button class="btn sm" id="ia_me">Ajouter à mes livres</button>${me.can?'<button class="btn sm ghost" id="ia_fam">Ajouter à la famille</button>':""}</div></div></div>`;
-  const go=w=>{$("#det").close();openDlg(null,w);$("#f_t").value=r.title.split(" : ")[0];$("#f_a").value=r.author;$("#f_c").value=r.cat;catTouched=true;say("Scanne le code-barres ou touche « Chercher » pour compléter.")};
+  const go=w=>{$("#det").close();openDlg(null,w);$("#f_t").value=r.title.split(" : ")[0];$("#f_a").value=r.author;$("#f_c").value=r.cat;say("Scanne le code-barres ou touche « Chercher » pour compléter.")};
   $("#ia_me").onclick=()=>go("me");const f=$("#ia_fam");if(f)f.onclick=()=>go("fam");
   $("#det").showModal();
 }
@@ -1357,20 +1358,19 @@ $("#en_b").onclick=async()=>{
   const st=$("#en_s");if(enRun)return;if(demo){st.textContent="Indisponible en mode aperçu.";return}
   const all=enCands();let todo=all.filter(b=>!tried.has(b.id));if(!todo.length&&all.length){tried=new Set();todo=all}
   if(!todo.length){st.textContent="Tous tes livres ont déjà un synopsis.";return}
-  enRun=true;$("#en_x").hidden=false;$("#en_b").disabled=true;let streak=[],done=0,upd=0,why="";
+  enRun=true;$("#en_x").hidden=false;$("#en_b").disabled=true;let bad=0,done=0,upd=0,why="";
   for(const b of todo){
     if(!enRun){why="Arrêté.";break}
-    st.textContent="Recherche "+(done+1)+" / "+todo.length+" (ne quitte pas la page)… "+upd+" complété(s)";
-    let r=null;try{r=await findInfo({isbn:b.isbn,title:b.title,author:b.author,light:true})}catch(_){}
-    if(r&&r.found){streak=[];tried.add(b.id)}else{streak.push(b.id);tried.add(b.id)}
-    if(r){const patch={};if(!b.img&&r.img)patch.img=r.img;if(!b.synopsis&&r.synopsis)patch.synopsis=r.synopsis;
-      if(Object.keys(patch).length){try{await ok(sb.from("books").update(patch).eq("id",b.id));Object.assign(b,patch);upd++}catch(_){}}}
+    st.textContent="Recherche "+(done+1)+" / "+todo.length+" (ne quitte pas la page)… "+upd+" trouvé(s)";
+    const e0=netErr;let syn="";try{syn=await findSyn(b)}catch(_){}
+    if(!syn&&netErr>e0){bad++;if(bad>=6){why="Les sources ne répondent plus (limite de requêtes). Réessaie un peu plus tard.";break}await new Promise(ok=>setTimeout(ok,2500));continue}
+    bad=0;tried.add(b.id);
+    if(syn){try{await ok(sb.from("books").update({synopsis:syn}).eq("id",b.id));b.synopsis=syn;upd++}catch(_){}}
     done++;if(done%20===0)saveTried();
-    if(streak.length>=12){streak.forEach(i=>tried.delete(i));why="Les sources ne répondent plus (limite de requêtes). Réessaie un peu plus tard.";break}
     await new Promise(ok=>setTimeout(ok,350));
   }
   saveTried();enRun=false;$("#en_x").hidden=true;$("#en_b").disabled=false;
-  st.textContent=upd+" livre(s) complété(s) sur "+done+" traité(s). "+why;render();
+  st.textContent=upd+" synopsis trouvé(s) sur "+done+" livre(s) traité(s). "+why;render();
 };
 document.addEventListener("click",e=>{
   const i=e.target.closest("#det .cvi,#pv img.cov");if(!i)return;
