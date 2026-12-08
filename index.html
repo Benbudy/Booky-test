@@ -198,7 +198,7 @@ input[type=checkbox]{width:auto;padding:0}
 </header>
 
 <div id="v-lib">
-  <div class="cats" id="cats"><button data-c="" class="on">Tout</button><button data-c="poche">Poche</button><button data-c="grand">Grand format</button><button data-c="ancien">Livres anciens</button><button data-c="bd">BD</button><button data-s="series" type="button">Séries</button></div>
+  <div class="cats" id="cats"><button data-c="" class="on">Tout</button><button data-c="poche">Poche</button><button data-c="grand">Grand format</button><button data-c="ancien">Livres anciens</button><button data-c="bd">BD</button></div>
   <div class="bar">
     <input id="q" type="search" placeholder="Rechercher un titre, un auteur">
     <button class="btn ghost" id="fbtn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres<span id="fc"></span></button>
@@ -438,8 +438,9 @@ addEventListener("scroll",()=>placeIdx(),{passive:true});addEventListener("resiz
 /* après un rechargement (ex. changement de couverture), on revient exactement où on était dans la liste */
 function restoreScroll(y){if(!y)return;const el=$("#list");let g=0;while(el&&el._rest&&el._rest.length&&document.documentElement.scrollHeight<y+innerHeight+300&&g++<80)more(el);scrollTo(0,y)}
 function jump(k){const q='#list [data-l="'+k+'"]';let t=document.querySelector(q);if(!t&&$("#list")._rest&&$("#list")._rest.length){more($("#list"),true);t=document.querySelector(q)}if(t)t.scrollIntoView({block:"start"})}
-const gcls=()=>"grid "+vm;
-const info=b=>vm==="list"?`<div class="ri"><b>${esc(b.title)}</b><span>${esc(b.author||"")}</span><small>${[ST[b.status],CATS[b.cat]].filter(Boolean).join(" · ")}</small></div>`:"";
+const V=()=>catSel==="bd"&&(tab==="fam"||tab==="me")?vmBD:vm;
+const gcls=()=>"grid "+V();
+const info=b=>V()==="list"?`<div class="ri"><b>${esc(b.title)}</b><span>${esc(b.author||"")}</span><small>${[ST[b.status],CATS[b.cat]].filter(Boolean).join(" · ")}</small></div>`:"";
 const lt2=n=>{const k=String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();return /[A-Z]/.test(k)?k:"#"};
 const soloItem=(b,sc)=>({_ser:1,solo:b.id,key:"",name:b.title||"",n:1,total:1,done:true,avg:+b.rating||0,lus:b.status==="lu"?1:0,miss:[],cov:b,l:lt2(b.title),sc:b._s||sc});
 const starsOf=a=>a?`<div class="srt-s"><i style="--p:${Math.round(a*20)}%">★★★★★</i>${a.toFixed(1)}</div>`:`<div class="srt-s"><i style="--p:0%">★★★★★</i></div>`;
@@ -480,13 +481,12 @@ const match=(b,q)=>!q||((b.title||"")+" "+(b.author||"")+" "+(b.series||"")).toL
 function render(){
   ["lib","exp","set"].forEach(v=>$("#v-"+v).hidden=v!==(tab==="fam"||tab==="me"?"lib":tab));
   const lib=tab==="fam"||tab==="me";$("#selbtn").hidden=!lib;$("#selbtn").classList.toggle("on",selMode&&lib);$("#selbar").hidden=!(selMode&&lib);if(selMode&&lib)updSel();
-  $("#add").hidden=tab==="set"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set";$("#list").className=gcls();
+  setV();$("#add").hidden=tab==="set"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set";$("#list").className=gcls();
   if(tab==="fam"||tab==="me"){
     const q=$("#q").value.trim().toLowerCase(),ct=catSel,src=tab==="me"?mine:fam;
     const L=src.filter(b=>(!F.st||b.status===F.st)&&(!ct||b.cat===ct)&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
     curL=L;let D=L;
-    document.querySelector("#cats [data-s]").classList.toggle("on",F.s==="series");
-    const rows=(F.s==="series"||ct==="bd")&&L.length&&!selMode;let hv=null;
+    const rows=(F.s==="series"||(ct==="bd"&&V()==="ser"))&&L.length&&!selMode;let hv=null;
     if(rows){
       const keys=[...new Set(L.filter(b=>b.series).map(skey))],all=serItems(src.filter(b=>b.series&&keys.includes(skey(b))),tab),ns=L.filter(b=>!b.series),ser=keys.map(k=>all.find(x=>x.key===k)).filter(Boolean);
       if(ct==="bd")D=[...ser,...ns.map(b=>soloItem(b,tab))].sort((a,b)=>a.name.localeCompare(b.name,"fr",{numeric:true}));
@@ -714,7 +714,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v25 · 08/12/2026";
+const APP_VERSION="v26 · 08/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1087,12 +1087,12 @@ $("#fbtn").onclick=()=>{$("#x_st").value=F.st;$("#x_r").value=F.r;$("#x_a").valu
 $("#x_ok").onclick=()=>{F={st:$("#x_st").value,r:+$("#x_r").value,a:$("#x_a").value,b:$("#x_b").value,cv:$("#x_cv").value,s:$("#x_s").value};$("#flt").close();$("#fc").textContent=nF()?" ("+nF()+")":"";render()};
 $("#x_reset").onclick=()=>{F={st:"",r:0,a:"",b:"",s:"title",cv:""};$("#flt").close();$("#fc").textContent="";render()};
 const idxGo=e=>{const t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.dataset&&t.dataset.k)jump(t.dataset.k)};
-const VM=["c2","c3","c4","list"];
-const VI={c2:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7.5" height="16"/><rect x="13" y="4" width="7.5" height="16"/></svg>',c3:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16"/><rect x="9.5" y="4" width="5" height="16"/><rect x="16" y="4" width="5" height="16"/></svg>',c4:'<svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="4" width="3.5" height="16"/><rect x="8" y="4" width="3.5" height="16"/><rect x="13.5" y="4" width="3.5" height="16"/><rect x="19" y="4" width="3" height="16"/></svg>',list:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'};
-const setV=()=>{$("#vbtn").innerHTML=VI[vm];$("#vbtn").title=$("#vbtn").ariaLabel="Affichage : "+{c2:"2 colonnes",c3:"3 colonnes",c4:"4 colonnes",list:"liste"}[vm]};
-try{const s=localStorage.getItem("booky-view");vm=VM.includes(s)?s:"c3"}catch(_){}
+const VM=["c2","c3","c4","list"],VMB=["ser",...VM];let vmBD="ser";
+const VI={c2:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4" width="7.5" height="16"/><rect x="13" y="4" width="7.5" height="16"/></svg>',c3:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16"/><rect x="9.5" y="4" width="5" height="16"/><rect x="16" y="4" width="5" height="16"/></svg>',c4:'<svg class="ic" viewBox="0 0 24 24"><rect x="2.5" y="4" width="3.5" height="16"/><rect x="8" y="4" width="3.5" height="16"/><rect x="13.5" y="4" width="3.5" height="16"/><rect x="19" y="4" width="3" height="16"/></svg>',list:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',ser:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/></svg>'};
+const setV=()=>{const v=V();$("#vbtn").innerHTML=VI[v];$("#vbtn").title=$("#vbtn").ariaLabel="Affichage : "+{ser:"par série",c2:"2 colonnes",c3:"3 colonnes",c4:"4 colonnes",list:"liste"}[v]};
+try{const s=localStorage.getItem("booky-view");vm=VM.includes(s)?s:"c3";const t=localStorage.getItem("booky-view-bd");vmBD=VMB.includes(t)?t:"ser"}catch(_){}
 setV();
-$("#vbtn").onclick=()=>{vm=VM[(VM.indexOf(vm)+1)%VM.length];try{localStorage.setItem("booky-view",vm)}catch(_){}setV();render()};
+$("#vbtn").onclick=()=>{if(V()===vmBD&&catSel==="bd"&&(tab==="fam"||tab==="me")){vmBD=VMB[(VMB.indexOf(vmBD)+1)%VMB.length];try{localStorage.setItem("booky-view-bd",vmBD)}catch(_){}}else{vm=VM[(VM.indexOf(vm)+1)%VM.length];try{localStorage.setItem("booky-view",vm)}catch(_){}}setV();render()};
 $("#idx").onpointerdown=idxGo;$("#idx").onpointermove=e=>{if(e.buttons)idxGo(e)};
 $("#stats").onchange=e=>{if(e.target.id==="goal"){try{localStorage.setItem("booky-goal",e.target.value)}catch(_){}renderStats()}};
 $("#adm").onclick=async e=>{const b=e.target.closest("[data-ad]");if(!b||!me.admin)return;const id=b.dataset.id,a=b.dataset.ad;
@@ -1101,7 +1101,7 @@ $("#adm").onclick=async e=>{const b=e.target.closest("[data-ad]");if(!b||!me.adm
     else if(a==="cs")await ok(sb.rpc("admin_set_can_share",{target:id,val:b.checked}));
     else if(a==="sg")await ok(sb.rpc("admin_set_signups",{val:!signupsOpen}));
     await loadAdmin();await load();
-  }catch(err){alert("Action impossible.");loadAdmin()}};$("#cats").onclick=e=>{const sb2=e.target.closest("button[data-s]");if(sb2){F.s=F.s==="series"?"title":"series";$("#fc").textContent=nF()?" ("+nF()+")":"";render();scrollTo(0,0);return}const b=e.target.closest("button[data-c]");if(!b)return;catSel=catSel===b.dataset.c?"":b.dataset.c;document.querySelectorAll("#cats button").forEach(x=>x.classList.toggle("on",x.dataset.c===catSel));render()};$("#qe").oninput=render;
+  }catch(err){alert("Action impossible.");loadAdmin()}};$("#cats").onclick=e=>{const b=e.target.closest("button[data-c]");if(!b)return;catSel=catSel===b.dataset.c?"":b.dataset.c;document.querySelectorAll("#cats button").forEach(x=>x.classList.toggle("on",x.dataset.c===catSel));render()};$("#qe").oninput=render;
 const QUOTES=[
 ["Lisez pour vivre.","Gustave Flaubert"],
 ["Il faut cultiver notre jardin.","Voltaire"],
