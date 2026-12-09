@@ -513,7 +513,8 @@ function fillSer(){
     +`<div class="sr-h">À propos</div><div class="sr-about">${syn?`<p>${esc(syn)}</p>`:""}`
     +(au.length?`<div class="sr-kv"><span>Auteurs</span><span>${esc(au.join(", "))}</span></div>`:"")
     +`<div class="sr-kv"><span>Série</span><span>${esc(it.name)}</span></div>${cat?`<div class="sr-kv"><span>Catégorie</span><span>${esc(cat)}</span></div>`:""}`
-    +`<div class="sr-kv" style="align-items:center"><span>Nombre de tomes</span><span style="display:flex;gap:8px;flex:1"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6" value="${it.declared||""}" style="min-width:0"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button></span></div></div>`;
+    +`<div class="sr-kv" style="align-items:center"><span>Nombre de tomes</span><span style="display:flex;gap:8px;flex:1"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6" value="${it.declared||""}" style="min-width:0"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button></span></div>`
+    +`<div class="sr-kv" style="align-items:center"><span>Chercher le total</span><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.bedetheque.com/search/tout?RechTexte=${enc(it.name)}&RechWhere=0">BDGest</a><a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/search?q=${enc(it.name+" bdvore")}">BDvore</a></span></div></div>`;
   if(keep!=null)$("#stot").value=keep;
 }
 /* enregistre le nombre de tomes d'une série : sur l'appareil, et dans Supabase si la colonne stot existe */
@@ -785,7 +786,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v31 · 09/12/2026";
+const APP_VERSION="v32 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
