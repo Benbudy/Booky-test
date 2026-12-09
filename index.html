@@ -174,8 +174,28 @@ dialog textarea{width:100%}
 .srt-n.unk{color:var(--mute)}
 .srt-bar{position:absolute;left:80px;right:0;bottom:0;height:5px;background:color-mix(in srgb,var(--acc) 18%,transparent)}
 .srt-bar u{display:block;height:100%;background:var(--acc)}
-#serd .dtt{margin:0;font-size:1.3rem;text-align:center;word-break:break-word}
-#serd .grid{margin-top:14px}
+#serd{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;padding:0;background:var(--bg);overflow:auto}
+.serbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 8px) 10px 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.serbar b{flex:1;text-align:center;font-size:1.05rem;margin-right:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.serback{width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--acc);font-size:1.7rem;line-height:1;padding:0}
+#serc{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 40px)}
+.sr-hero{display:flex;gap:14px;padding:16px;background:var(--chip)}
+.srt-c.sr-hc{width:96px;height:140px;border-radius:6px;overflow:hidden;box-shadow:2px 3px 8px rgba(0,0,0,.25)}
+.sr-hi{min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.sr-hi h3{margin:0;font-size:1.45rem;line-height:1.15;word-break:break-word}
+.sr-h{margin:18px 16px 2px;font-size:1.2rem;font-weight:bold}
+.sr-sub{margin:0 16px 10px}
+.sr-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;margin:0 16px 10px}
+.srt-c.sr-rc{width:56px;height:82px;border-radius:4px;overflow:hidden}
+.sr-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sr-m b{font-size:1rem;font-weight:600;word-break:break-word}
+.sr-row.miss{opacity:.6;border-style:dashed}
+.sr-ph{width:56px;height:82px;flex:none;border-radius:4px;background:var(--chip);color:var(--mute);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+.sr-ck{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:none;color:#fff;flex:none;padding:0;font-size:16px;line-height:1}
+.sr-ck.on{background:var(--acc);border-color:var(--acc)}.sr-ck.ro{opacity:.4}
+.sr-about{margin:0 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.sr-about p{margin:0 0 12px;font-size:.92rem;line-height:1.5}
+.sr-kv{display:flex;gap:12px;padding:5px 0;font-size:.9rem}.sr-kv span:first-child{width:96px;flex:none;color:var(--mute)}
 .sh{margin:18px 0 6px;font-size:.95rem;color:var(--mute);font-weight:normal}
 .mu{color:var(--mute);font-size:.85rem}
 input[type=checkbox]{width:auto;padding:0}
@@ -278,7 +298,7 @@ input[type=checkbox]{width:auto;padding:0}
 <label class="lb">Couverture</label><select id="x_cv"><option value="">Toutes</option><option value="sans">Sans couverture seulement</option></select>
 <label class="lb">Trier par</label><select id="x_s"><option value="title">Titre</option><option value="author">Auteur</option><option value="recent">Plus récents</option><option value="rating">Mieux notés</option><option value="series">Par saga / série</option></select>
 <div class="foot"><button class="btn ghost" id="x_reset">Réinitialiser</button><button class="btn" id="x_ok">Appliquer</button></div></dialog>
-<dialog id="serd"><button class="xbtn" id="serx" type="button" aria-label="Fermer">✕</button><div id="serc"></div></dialog>
+<dialog id="serd"><div class="serbar"><button class="serback" id="serx" type="button" aria-label="Retour">←</button><b id="sert"></b></div><div id="serc"></div></dialog>
 <dialog id="totd"><h2 style="margin:0 0 4px">Nombre de tomes par série</h2><div class="mu">Remplis ce que tu connais, laisse vide le reste.</div><div id="totl"></div><div class="foot"><button class="btn ghost" id="totx" type="button">Annuler</button><button class="btn" id="toto" type="button">Enregistrer</button></div></dialog>
 <dialog id="det"><button class="xbtn" id="detx" type="button" aria-label="Fermer">✕</button><div id="detc"></div></dialog>
 
@@ -474,16 +494,26 @@ function serItems(arr,sc){
 const serRow=x=>`<div class="srt" data-sn="${esc(x.key)}" ${x.solo?`data-id="${esc(x.solo)}" `:""}data-sc="${x.sc}" data-l="${x.l}"><div class="srt-c">${cover(x.cov)}</div><div class="srt-m"><b>${esc(x.name)}</b>${starsOf(x.avg)}</div><div class="srt-n${x.done?" ok":x.known?"":" unk"}">${x.n}/${x.known?x.total:"?"}</div><div class="srt-bar"><u style="width:${x.known?Math.min(100,Math.round(x.n*100/x.total)):0}%"></u></div></div>`;
 let serCur=null;
 const rng=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j-i>=2?"T"+a[i]+" à T"+a[j]:a.slice(i,j+1).map(t=>"T"+t).join(", "));i=j+1}return o.join(", ")};
+const albTitle=(b,name)=>{const t=String(b.title||""),p=t.split(" - ");if(p.length>1)return p.slice(1).join(" - ").trim()||t;return t.replace(new RegExp("^"+String(name).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*(?:t(?:ome)?\\.?\\s*\\d+)?\\s*[:,–-]?\\s*","i"),"").trim()||t};
 function fillSer(){
   const {key,sc}=serCur,tg=(a,t)=>a.map(b=>({...b,_s:t})),pool=sc==="me"?tg(mine,"me"):sc==="fam"?tg(fam,"fam"):[...tg(mine,"me"),...tg(fam,"fam")];
   const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
   if(!L.length){$("#serd").close();return}
-  const it=serItems(L,sc)[0],ib=L.filter(b=>+b.tome_fin>+b.tome),keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null;
-  $("#serc").innerHTML=`<h3 class="dtt">${esc(it.name)}</h3><div class="mu" style="text-align:center;margin-top:4px">${it.n}/${it.known?it.total:"?"} tome${it.total>1?"s":""}${it.lus?" · "+it.lus+" lu"+(it.lus>1?"s":""):""}</div>`
-    +(it.miss.length?`<div class="chips dch" style="justify-content:center"><span class="chip warn">Manque : ${rng(it.miss)}</span></div>`:"")
-    +(ib.length?`<div class="chips dch" style="justify-content:center">${ib.map(b=>`<span class="chip">Intégrale T${b.tome} à T${b.tome_fin}</span>`).join("")}</div>`:"")
-    +`<label class="lb">Nombre de tomes de la série</label><div class="row"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6" value="${it.declared||""}"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button></div>`
-    +`<div class="grid">${cards(L,sc,"")}</div>`;
+  const it=serItems(L,sc)[0],keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null,top=Math.max(it.total,...L.map(b=>tomesOf(b).slice(-1)[0]||0)),rows=[],used=new Set();
+  for(let t=top;t>=1;t--){const bs=L.filter(x=>tomesOf(x).includes(t));if(bs.length)bs.forEach(b=>{if(!used.has(b.id)){used.add(b.id);rows.push({b})}});else rows.push({miss:t})}
+  L.filter(b=>!tomesOf(b).length).forEach(b=>rows.push({b}));
+  const row=r=>{
+    if(r.miss)return `<div class="sr-row miss"><div class="sr-ph">?</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
+    const b=r.b,t=tomesOf(b),lab=t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"Sans numéro",own=b.by===uid;
+    return `<div class="tile sr-row" data-s="${b._s}" data-id="${esc(b.id)}"><div class="srt-c sr-rc">${cover(b)}</div><div class="sr-m"><b>${esc(albTitle(b,it.name))}</b>${starsOf(+b.rating||0)}<span class="mu">${lab}</span></div><button class="sr-ck${b.status==="lu"?" on":""}${own?"":" ro"}" type="button" data-id="${esc(b.id)}" aria-label="Lu">${b.status==="lu"?"✓":""}</button></div>`};
+  const au=[...new Set(L.flatMap(b=>String(b.author||"").split(/,| & /).map(x=>x.trim()).filter(Boolean)))],syn=(L.find(b=>b.synopsis&&tomesOf(b)[0]===1)||L.find(b=>b.synopsis)||{}).synopsis||"",cat=CATS[(L[0]||{}).cat]||"";
+  $("#sert").textContent=it.name;
+  $("#serc").innerHTML=`<div class="sr-hero"><div class="srt-c sr-hc">${cover(it.cov)}</div><div class="sr-hi"><h3>${esc(it.name)}</h3><div class="mu">${esc(cat)}</div>${starsOf(it.avg)}<div class="chips" style="margin:2px 0 0"><span class="chip">${it.known?it.total:it.n} album${(it.known?it.total:it.n)>1?"s":""}</span>${it.done?'<span class="chip warn">Série complète</span>':it.miss.length?`<span class="chip warn">Manque ${it.miss.length}</span>`:""}</div></div></div>`
+    +`<div class="sr-h">Albums</div><div class="mu sr-sub">${it.n} possédé${it.n>1?"s":""}${it.known?" sur "+it.total:""}${it.lus?" · "+it.lus+" lu"+(it.lus>1?"s":""):""}</div>`+rows.map(row).join("")
+    +`<div class="sr-h">À propos</div><div class="sr-about">${syn?`<p>${esc(syn)}</p>`:""}`
+    +(au.length?`<div class="sr-kv"><span>Auteurs</span><span>${esc(au.join(", "))}</span></div>`:"")
+    +`<div class="sr-kv"><span>Série</span><span>${esc(it.name)}</span></div>${cat?`<div class="sr-kv"><span>Catégorie</span><span>${esc(cat)}</span></div>`:""}`
+    +`<div class="sr-kv" style="align-items:center"><span>Nombre de tomes</span><span style="display:flex;gap:8px;flex:1"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6" value="${it.declared||""}" style="min-width:0"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button></span></div></div>`;
   if(keep!=null)$("#stot").value=keep;
 }
 /* enregistre le nombre de tomes d'une série : sur l'appareil, et dans Supabase si la colonne stot existe */
@@ -755,7 +785,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v30 · 09/12/2026";
+const APP_VERSION="v31 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1120,7 +1150,9 @@ function openIdea(k){
 $("#totbtn").onclick=openTot;$("#totx").onclick=()=>$("#totd").close();
 $("#toto").onclick=async()=>{const L=[...document.querySelectorAll("#totl .tin")].filter(i=>parseInt(i.value)>0);$("#toto").disabled=true;for(const i of L)await setStot(i.dataset.k,Math.min(999,parseInt(i.value)));$("#toto").disabled=false;$("#totd").close();render()};
 $("#list").onclick=onTile;$("#exp").onclick=onTile;
-$("#serd").onclick=e=>{if(e.target.closest("#stots")){saveStot();return}if(e.target===$("#serd")||e.target.closest("#serx"))$("#serd").close();else onTile(e)};
+$("#serd").onclick=async e=>{
+  const ck=e.target.closest(".sr-ck");if(ck){const b=[...mine,...fam].find(x=>x.id===ck.dataset.id);if(!b||b.by!==uid)return;ck.disabled=true;try{await ok(sb.from("books").update({status:b.status==="lu"?"alire":"lu"}).eq("id",b.id));await load()}catch(_){alert("Action impossible pour le moment.");ck.disabled=false}return}
+  if(e.target.closest("#stots")){saveStot();return}if(e.target===$("#serd")||e.target.closest("#serx"))$("#serd").close();else onTile(e)};
 $("#detx").onclick=()=>$("#det").close();
 $("#det").onclick=e=>{if(e.target===$("#det")){$("#det").close();return}if(e.target.closest("button[data-a]")){$("#det").close();onAct(e)}};
 $("#nav").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){selMode=false;sel=new Set();tab=b.dataset.t;render();if(tab==="set")loadAdmin();scrollTo(0,0)}};
