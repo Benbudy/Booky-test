@@ -204,6 +204,7 @@ input[type=checkbox]{width:auto;padding:0}
     <input id="q" type="search" placeholder="Rechercher un titre, un auteur">
     <button class="btn ghost" id="fbtn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtres<span id="fc"></span></button>
   </div>
+  <button class="btn ghost" id="totbtn" type="button" hidden style="width:100%;justify-content:center;margin:0 0 12px"></button>
   <div id="list" class="grid"></div>
 </div>
 
@@ -278,6 +279,7 @@ input[type=checkbox]{width:auto;padding:0}
 <label class="lb">Trier par</label><select id="x_s"><option value="title">Titre</option><option value="author">Auteur</option><option value="recent">Plus récents</option><option value="rating">Mieux notés</option><option value="series">Par saga / série</option></select>
 <div class="foot"><button class="btn ghost" id="x_reset">Réinitialiser</button><button class="btn" id="x_ok">Appliquer</button></div></dialog>
 <dialog id="serd"><button class="xbtn" id="serx" type="button" aria-label="Fermer">✕</button><div id="serc"></div></dialog>
+<dialog id="totd"><h2 style="margin:0 0 4px">Nombre de tomes par série</h2><div class="mu">Remplis ce que tu connais, laisse vide le reste.</div><div id="totl"></div><div class="foot"><button class="btn ghost" id="totx" type="button">Annuler</button><button class="btn" id="toto" type="button">Enregistrer</button></div></dialog>
 <dialog id="det"><button class="xbtn" id="detx" type="button" aria-label="Fermer">✕</button><div id="detc"></div></dialog>
 
 <dialog id="covsheet"><h2 style="margin:0 0 4px">Couverture</h2>
@@ -295,6 +297,9 @@ input[type=checkbox]{width:auto;padding:0}
   <label>Titre</label><input id="f_t" maxlength="120">
   <label>Auteur</label><input id="f_a" maxlength="80">
   <div class="row"><div style="flex:3"><label>Saga / série</label><input id="f_se" maxlength="80" list="serlist" placeholder="Ex. Astérix"><datalist id="serlist"></datalist></div><div style="flex:1"><label>Tome</label><input id="f_to" type="number" inputmode="numeric" min="0" max="999" placeholder="N°"></div></div>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.85rem;color:var(--ink)"><input type="checkbox" id="f_int">Intégrale / coffret (regroupe plusieurs tomes)</label>
+  <div id="f_intr" hidden><label>Jusqu’au tome (le champ « Tome » = premier tome)</label><input id="f_to2" type="number" inputmode="numeric" min="1" max="999" placeholder="Ex. 3"></div>
+  <label>Nombre de tomes de la série (si tu le connais)</label><input id="f_st" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6">
   <label>Catégorie</label><select id="f_c"><option value="poche">Livre de poche</option><option value="grand">Grand format</option><option value="ancien">Ancien livre</option><option value="bd">Bande dessinée</option></select>
   <div class="row">
     <div><label>Statut</label><select id="f_s"><option value="alire">À lire</option><option value="encours">En cours</option><option value="lu">Lu</option></select></div>
@@ -333,13 +338,18 @@ let restoreY=0;try{const rt=sessionStorage.getItem("booky-tab");if(rt&&document.
 const ok=async p=>{const r=await p;if(r.error)throw r.error;return r};
 const SERSQL="alter table books add column series text;\nalter table books add column tome int;";
 const PICSQL="alter table books add column pics jsonb not null default '[]'::jsonb;\ninsert into storage.buckets (id,name,public) values ('covers','covers',true) on conflict (id) do nothing;\ncreate policy \"covers ajout\" on storage.objects for insert to authenticated with check (bucket_id='covers' and (storage.foldername(name))[1]=auth.uid()::text);\ncreate policy \"covers suppression\" on storage.objects for delete to authenticated using (bucket_id='covers' and (storage.foldername(name))[1]=auth.uid()::text);";
-let serWarned=false;
+const EXTRASQL="alter table books add column tome_fin int;\nalter table books add column stot int;";
+const COLSQL={series:SERSQL,tome:SERSQL,pics:PICSQL,tome_fin:EXTRASQL,stot:EXTRASQL},sqlWarned=new Set();
+/* si une colonne n'existe pas encore dans Supabase, on enregistre sans elle et on explique quoi ajouter (une seule fois) */
 async function sbw(make,rows){
-  let r=await make(rows);
-  if(r.error&&/series|tome|pics/i.test(r.error.message||"")){
-    const strip=o=>{const c={...o};delete c.series;delete c.tome;delete c.pics;return c};
-    r=await make(Array.isArray(rows)?rows.map(strip):strip(rows));
-    if(!serWarned){serWarned=true;alert("Pour ranger par séries, ajoute d’abord ces deux colonnes dans Supabase (SQL Editor, puis Run) :\n\n"+SERSQL)}
+  let r=await make(rows),k=0;
+  while(r.error&&k++<5){
+    const m=String(r.error.message||"").match(/'(\w+)' column/)||String(r.error.message||"").match(/column "?(\w+)"?/i),col=m&&m[1];
+    if(!col||!COLSQL[col])break;
+    const strip=o=>{const c={...o};delete c[col];return c};
+    rows=Array.isArray(rows)?rows.map(strip):strip(rows);
+    if(!sqlWarned.has(COLSQL[col])){sqlWarned.add(COLSQL[col]);alert("Pour enregistrer cette information, ajoute d’abord ceci dans Supabase (SQL Editor, puis Run) :\n\n"+COLSQL[col])}
+    r=await make(rows);
   }
   if(r.error)throw r.error;return r;
 }
@@ -361,7 +371,7 @@ async function load(){
   const all=b.data.map(r=>({...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}));
   mine=all.filter(r=>!r.shared);fam=all.filter(r=>r.shared);
   if(!demo)try{localStorage.setItem("booky-c-"+uid,JSON.stringify({all,names,me}))}catch(_){}
-  $("#msg").innerHTML="";render();restoreScroll(y0);autoTotals();
+  $("#msg").innerHTML="";render();restoreScroll(y0);
 }
 async function start(session){
   $("#auth").hidden=!!session;
@@ -445,69 +455,21 @@ const info=b=>V()==="list"?`<div class="ri"><b>${esc(b.title)}</b><span>${esc(b.
 const lt2=n=>{const k=String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();return /[A-Z]/.test(k)?k:"#"};
 const soloItem=(b,sc)=>({_ser:1,solo:b.id,key:"",name:b.title||"",n:1,total:1,done:true,avg:+b.rating||0,lus:b.status==="lu"?1:0,miss:[],known:true,declared:0,cov:b,l:lt2(b.title),sc:b._s||sc});
 const starsOf=a=>a?`<div class="srt-s"><i style="--p:${Math.round(a*20)}%">★★★★★</i>${a.toFixed(1)}</div>`:`<div class="srt-s"><i style="--p:0%">★★★★★</i></div>`;
-/* nombre de tomes parus : saisi par toi (colonne stot / appareil) ou trouvé automatiquement en ligne (stotA) */
 const STOTSQL="alter table books add column stot int;";
 let stotL={},stotWarned=false;try{stotL=JSON.parse(localStorage.getItem("booky-stot")||"{}")}catch(_){}
-let stotA={};try{stotA=JSON.parse(localStorage.getItem("booky-stota")||"{}")}catch(_){}
-const saveA=()=>{try{localStorage.setItem("booky-stota",JSON.stringify(stotA))}catch(_){}};
-/* intégrales : elles comptent pour les tomes qu'elles regroupent (« T1-3 », « tomes 1 à 3 » dans le titre ou le synopsis, sinon n° d'intégrale × taille habituelle) */
-const isInt=b=>/int[ée]grale|coffret/i.test(String(b.title||""));
-const RGRE=new RegExp("\\bt(?:omes?)?\\.?\\s*(\\d{1,3})(?:\\s+(?:à|au|a|et|&)\\s+|[-–—/])(?:t(?:omes?)?\\.?\\s*)?(\\d{1,3})\\b","i");
-const rangeOf=b=>{for(const x of [String(b.title||""),String(b.synopsis||"").slice(0,500)]){const m=x.match(RGRE);if(m){const a=+m[1],z=+m[2];if(z>a&&z-a<=30)return[a,z]}}return null};
-const intNum=b=>+b.tome>0?+b.tome:(+((String(b.title||"").match(/int[ée]grale\s*(?:n[°o.]?\s*)?0*(\d{1,3})/i)||[])[1])||0);
+/* nombre de tomes parus : saisi par toi (colonne stot si elle existe, sinon mémorisé sur l'appareil) */
+const tomesOf=b=>{const a=+b.tome;if(!(a>0))return[];const z=+b.tome_fin>a?Math.min(+b.tome_fin,999):a,o=[];for(let t=a;t<=z;t++)o.push(t);return o};
+const serTotal=(key,books)=>Math.max(stotL[key]||0,...books.map(b=>+b.stot||0));
 function serItems(arr,sc){
   const g=new Map();
   arr.forEach(b=>{if(!b.series)return;const k=norm(b.series);if(!g.has(k))g.set(k,{key:k,name:b.series,books:[]});g.get(k).books.push(b)});
   return [...g.values()].map(x=>{
-    const cnt={};x.books.filter(isInt).map(rangeOf).filter(Boolean).forEach(r=>{const z=r[1]-r[0]+1;cnt[z]=(cnt[z]||0)+1});
-    const sz=+(Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0]||[3])[0],cov=new Set(),rg=new Map();let noT=0,allInt=0;
-    x.books.forEach(b=>{
-      if(isInt(b)){let r=rangeOf(b);if(!r){const k=intNum(b);if(k)r=[(k-1)*sz+1,k*sz]}
-        if(r){rg.set(b.id,r);for(let t=r[0];t<=r[1];t++)cov.add(t)}else allInt++;return}
-      if(b.tome>0)cov.add(+b.tome);else noT++});
-    let nums=[...cov].sort((a,b)=>a-b);const mx=nums.length?nums[nums.length-1]:0;
-    const man=Math.max(stotL[x.key]||0,...x.books.map(b=>+b.stot||0)),au=(stotA[x.key]||{}).t||0,dec=man||au,known=dec>0,tot=Math.max(dec,mx);
-    if(allInt&&known)for(let t=1;t<=tot;t++)cov.add(t);
-    nums=[...cov].sort((a,b)=>a-b);
-    const miss=[];if(nums.length&&tot&&tot<=999)for(let t=1;t<=tot;t++)if(!cov.has(t))miss.push(t);
-    const n=cov.size+noT+(allInt&&!known?allInt:0),rated=x.books.filter(b=>+b.rating>0),avg=rated.length?rated.reduce((t,b)=>t+b.rating,0)/rated.length:0;
+    const cov=new Set();let noT=0;x.books.forEach(b=>{const t=tomesOf(b);if(t.length)t.forEach(v=>cov.add(v));else noT++});
+    const mx=cov.size?Math.max(...cov):0,man=serTotal(x.key,x.books),known=man>0,tot=Math.max(man,mx),miss=[];
+    if(cov.size&&tot&&tot<=999)for(let t=1;t<=tot;t++)if(!cov.has(t))miss.push(t);
+    const n=cov.size+noT,rated=x.books.filter(b=>+b.rating>0),avg=rated.length?rated.reduce((t,b)=>t+b.rating,0)/rated.length:0;
     const byT=[...x.books].sort((a,b)=>(a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome));
-    return{_ser:1,key:x.key,name:x.name,author:(byT[0]||{}).author||"",n,known,declared:man,src:man?"m":au?"a":"",total:known?tot:0,done:known&&(nums.length?!miss.length:n>=dec),avg,lus:x.books.filter(b=>b.status==="lu").length,miss,rg,sz,cov:byT.find(b=>b.img)||byT[0],l:lt2(x.name),sc}});
-}
-/* cherche en ligne le nombre de tomes d'une série : Wikipédia (« 12 albums ») et Google Books (plus grand numéro de tome trouvé) */
-const joinNum=t=>String(t||"").replace(/(\d)[\s  ](?=\d{3}(?!\d))/g,"$1");
-async function guessTotal(name,author){
-  const au=String(author||"").split(/,|&| et /)[0].trim();let best=0;
-  const j=await jget("https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=3&gsrsearch="+enc(name+" bande dessinée série")+"&prop=extracts&exintro=1&explaintext=1&exchars=2000&redirects=1");
-  for(const p of Object.values((j&&j.query&&j.query.pages)||{}).sort((x,y)=>x.index-y.index)){
-    const ex=joinNum(p.extract||""),nm=String(p.title||"").replace(/\s*\(.*\)\s*$/,"");
-    if(!ex||!simT(nm,name)||!/bande dessin|manga|comics|s[ée]rie/i.test(ex.slice(0,400)))continue;
-    for(const m of ex.matchAll(/(?<![\d])(\d{1,3})\s+(?:albums?|tomes?|volumes?|tank[oō]bon)/gi)){const v=+m[1];if(v>=2&&v<=200)best=Math.max(best,v)}
-    if(best)break;
-  }
-  const l=await gbooks("intitle:"+enc(name)+(au?"+inauthor:"+enc(au):"")+"&langRestrict=fr",40);
-  for(const x of l){
-    if(!likeT(x.title,name))continue;
-    const r=rangeOf({title:x.title,synopsis:x.synopsis});if(r)best=Math.max(best,r[1]);
-    const m=String(x.title).match(/(?:tome|t\.?|vol(?:ume)?\.?|n[°o]\.?|#)\s*0*(\d{1,3})\b/i)||String(x.title).match(/[:,\-–]\s*0*(\d{1,3})\s*$/);
-    if(m&&!isInt(x)){const v=+m[1];if(v>=1&&v<=200)best=Math.max(best,v)}
-  }
-  return best;
-}
-let autoRun=false,lastAR=0;
-async function autoTotals(){
-  if(autoRun||demo||!uid)return;autoRun=true;let bad=0;
-  try{
-    const todo=serItems([...mine,...fam],"all").filter(x=>x.src!=="m"&&!(stotA[x.key]&&Date.now()-stotA[x.key].d<(stotA[x.key].t?60:14)*864e5));
-    for(const x of todo){
-      const e0=netErr;let t=0;try{t=await guessTotal(x.name,x.author)}catch(_){}
-      if(!t&&netErr>e0){if(++bad>=5)break;await new Promise(r=>setTimeout(r,3000));continue}
-      bad=0;stotA[x.key]={t,d:Date.now()};saveA();
-      if(t&&Date.now()-lastAR>4000&&tab!=="set"){lastAR=Date.now();render()}
-      await new Promise(r=>setTimeout(r,700));
-    }
-  }catch(_){}
-  autoRun=false;render();
+    return{_ser:1,key:x.key,name:x.name,n,known,declared:man,total:known?tot:0,done:known&&(cov.size?!miss.length:n>=man),avg,lus:x.books.filter(b=>b.status==="lu").length,miss,cov:byT.find(b=>b.img)||byT[0],l:lt2(x.name),sc}});
 }
 const serRow=x=>`<div class="srt" data-sn="${esc(x.key)}" ${x.solo?`data-id="${esc(x.solo)}" `:""}data-sc="${x.sc}" data-l="${x.l}"><div class="srt-c">${cover(x.cov)}</div><div class="srt-m"><b>${esc(x.name)}</b>${starsOf(x.avg)}</div><div class="srt-n${x.done?" ok":x.known?"":" unk"}">${x.n}/${x.known?x.total:"?"}</div><div class="srt-bar"><u style="width:${x.known?Math.min(100,Math.round(x.n*100/x.total)):0}%"></u></div></div>`;
 let serCur=null;
@@ -516,25 +478,28 @@ function fillSer(){
   const {key,sc}=serCur,tg=(a,t)=>a.map(b=>({...b,_s:t})),pool=sc==="me"?tg(mine,"me"):sc==="fam"?tg(fam,"fam"):[...tg(mine,"me"),...tg(fam,"fam")];
   const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
   if(!L.length){$("#serd").close();return}
-  const it=serItems(L,sc)[0],ib=L.filter(isInt),keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null;
+  const it=serItems(L,sc)[0],ib=L.filter(b=>+b.tome_fin>+b.tome),keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null;
   $("#serc").innerHTML=`<h3 class="dtt">${esc(it.name)}</h3><div class="mu" style="text-align:center;margin-top:4px">${it.n}/${it.known?it.total:"?"} tome${it.total>1?"s":""}${it.lus?" · "+it.lus+" lu"+(it.lus>1?"s":""):""}</div>`
     +(it.miss.length?`<div class="chips dch" style="justify-content:center"><span class="chip warn">Manque : ${rng(it.miss)}</span></div>`:"")
-    +(ib.length?`<div class="chips dch" style="justify-content:center">${ib.map(b=>{const r=it.rg.get(b.id);return `<span class="chip">${esc(b.title.replace(it.name,"").replace(/^[\s,:–-]+/,"")||"Intégrale")} = ${r?"T"+r[0]+" à T"+r[1]:"tous les tomes"}</span>`}).join("")}</div><div class="mu" style="text-align:center">Pour corriger une intégrale, écris par exemple « T4-6 » dans son titre.</div>`:"")
-    +`<label class="lb">Nombre de tomes parus dans la série</label><div class="row"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="${it.src==="a"?it.total+" (trouvé en ligne)":"Ex. 6"}" value="${it.declared||""}"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button><button class="btn ghost sm" id="stotg" type="button" style="flex:none">Chercher</button></div>`
-    +`<div class="mu" style="margin-top:4px">${it.src==="m"?"Total saisi par toi.":it.src==="a"?"Total trouvé automatiquement en ligne : corrige-le s’il est faux.":"Total introuvable pour l’instant : indique-le si tu le connais."}</div>`
+    +(ib.length?`<div class="chips dch" style="justify-content:center">${ib.map(b=>`<span class="chip">Intégrale T${b.tome} à T${b.tome_fin}</span>`).join("")}</div>`:"")
+    +`<label class="lb">Nombre de tomes de la série</label><div class="row"><input id="stot" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6" value="${it.declared||""}"><button class="btn sm" id="stots" type="button" style="flex:none">Enregistrer</button></div>`
     +`<div class="grid">${cards(L,sc,"")}</div>`;
   if(keep!=null)$("#stot").value=keep;
 }
-async function saveStot(){
-  if(!serCur)return;const key=serCur.key,v=Math.max(0,Math.min(999,parseInt($("#stot").value)||0));
+/* enregistre le nombre de tomes d'une série : sur l'appareil, et dans Supabase si la colonne stot existe */
+async function setStot(key,v){
   if(v)stotL[key]=v;else delete stotL[key];
   try{localStorage.setItem("booky-stot",JSON.stringify(stotL))}catch(_){}
   const own=[...mine,...fam].filter(b=>b.by===uid&&b.series&&norm(b.series)===key);
-  if(!demo&&own.length){
-    try{for(let i=0;i<own.length;i+=60){const r=await sb.from("books").update({stot:v||null}).in("id",own.slice(i,i+60).map(b=>b.id));if(r.error)throw r.error}own.forEach(b=>b.stot=v||null)}
-    catch(e){if(/stot/i.test((e&&e.message)||"")&&!stotWarned){stotWarned=true;alert("Enregistré sur cet appareil. Pour le partager avec la famille et tes autres appareils, ajoute cette colonne dans Supabase (SQL Editor, puis Run) :\n\n"+STOTSQL)}}
-  }
-  render();
+  if(demo||!own.length)return;
+  try{for(let i=0;i<own.length;i+=60)await sbw(d=>sb.from("books").update(d).in("id",own.slice(i,i+60).map(b=>b.id)),{stot:v||null});own.forEach(b=>b.stot=v||null)}catch(_){}
+}
+async function saveStot(){if(!serCur)return;await setStot(serCur.key,Math.max(0,Math.min(999,parseInt($("#stot").value)||0)));render()}
+/* écran de saisie rapide : toutes les séries dont le total est inconnu, une ligne chacune */
+function openTot(){
+  const L=serItems([...mine,...fam],"all").filter(x=>!x.known).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  $("#totl").innerHTML=L.map(x=>`<div class="set" style="margin-top:8px;padding:10px 12px"><div style="min-width:0;flex:1"><b>${esc(x.name)}</b><div class="mu">${x.n} tome${x.n>1?"s":""} possédé${x.n>1?"s":""}</div></div><input class="tin" data-k="${esc(x.key)}" type="number" inputmode="numeric" min="1" max="999" placeholder="Total" style="width:86px;flex:none"></div>`).join("")||'<div class="mu" style="margin-top:10px">Tous les totaux sont renseignés.</div>';
+  $("#totd").showModal();
 }
 function openSer(key,sc){serCur={key,sc};fillSer();if(!$("#serd").open)$("#serd").showModal()}
 function cards(arr,scope,emptyMsg){
@@ -558,6 +523,7 @@ function render(){
     const L=src.filter(b=>(!F.st||b.status===F.st)&&(!ct||b.cat===ct)&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
     curL=L;let D=L;
     const rows=(F.s==="series"||(ct==="bd"&&V()==="ser"))&&L.length&&!selMode;let hv=null;
+    {const nu=rows?serItems(src,tab).filter(x=>!x.known).length:0;$("#totbtn").hidden=!nu;$("#totbtn").textContent="Compléter le nombre de tomes ("+nu+" séries)"}
     if(rows){
       const keys=[...new Set(L.filter(b=>b.series).map(skey))],all=serItems(src.filter(b=>b.series&&keys.includes(skey(b))),tab),ns=L.filter(b=>!b.series),ser=keys.map(k=>all.find(x=>x.key===k)).filter(Boolean);
       if(ct==="bd")D=[...ser,...ns.map(b=>soloItem(b,tab))].sort((a,b)=>a.name.localeCompare(b.name,"fr",{numeric:true}));
@@ -593,7 +559,7 @@ function openDlg(b,w){
   editing=b?{id:b.id,w}:null;
   $("#dt").textContent=b?"Modifier le livre":"Nouveau livre";
   $("#f_t").value=b?b.title:"";$("#f_a").value=b?b.author||"":"";
-  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?b.tome:"";
+  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?b.tome:"";$("#f_int").checked=!!(b&&+b.tome_fin>+b.tome);$("#f_to2").value=b&&+b.tome_fin>+b.tome?b.tome_fin:"";$("#f_intr").hidden=!$("#f_int").checked;fillSt();
   $("#serlist").innerHTML=[...new Set([...mine,...fam].map(x=>x.series).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join("");
   $("#f_s").value=b?b.status||"alire":"alire";$("#f_r").value=b?b.rating||0:0;
   $("#f_w").value=(w==="me"||!me.can)?"me":"fam";$("#f_w").disabled=!!b||!me.can;
@@ -604,6 +570,10 @@ function openDlg(b,w){
   $("#dlg").showModal();
 }
 let curImg="",catSel="";
+const stOf=n=>{const k=norm(n);return k?serTotal(k,[...mine,...fam].filter(b=>b.series&&norm(b.series)===k)):0};
+const fillSt=()=>{$("#f_st").value=stOf($("#f_se").value)||""};
+$("#f_int").onchange=()=>{$("#f_intr").hidden=!$("#f_int").checked};
+$("#f_se").onchange=()=>{if(!$("#f_st").value)fillSt()};
 $("#f_c").onchange=()=>{if(!editing)saveCat($("#f_c").value)};
 
 function showPv(){$("#pv").innerHTML=curImg?`<img class="cov" alt="" src="${esc(curImg)}">`:""}
@@ -700,8 +670,7 @@ function isEn(t){t=String(t||"");const c=r=>(t.match(r)||[]).length,
 /* « Aslak - Tome 2 - Le mât », « Aslak T.2 » -> série Aslak, tome 2, titre « Aslak T2 - Le mât du milieu » */
 function splitSeries(t){t=String(t||"").trim();
   const m=t.match(/^(.+?)(?:\s+|\s*[,:–-]\s*)(?:tome|t\.?|vol(?:ume)?\.?|n[°o]\.?|#)\s*0*(\d{1,3})\b\s*(?:[-–:,.]\s*)?(.*)$/i);
-  if(!m){const q=t.match(/^(.+?)\s*[,:–-]\s*int[ée]grale\b\s*(?:n[°o.]?\s*)?0*(\d{1,3})?/i);if(q){const sr=q[1].replace(/[\s,:–-]+$/,"").trim();if(sr.length>=2)return{series:sr,tome:q[2]?parseInt(q[2],10):null,title:t}}return null}
-  const ser=m[1].replace(/[\s,:–-]+$/,"").trim();if(ser.length<2)return null;
+  if(!m)return null;const ser=m[1].replace(/[\s,:–-]+$/,"").trim();if(ser.length<2)return null;
   const rest=m[3].trim();return{series:ser,tome:parseInt(m[2],10),title:ser+" T"+parseInt(m[2],10)+(rest?" - "+rest:"")}}
 async function gbooks(q,n){const j=await jget("https://www.googleapis.com/books/v1/volumes?maxResults="+(n||6)+"&q="+q);return((j&&j.items)||[]).map(i=>gmap(i.volumeInfo||{}))}
 async function gbook(q,want){let a=await gbooks(q,6);if(want)a=a.filter(x=>simT(x.title,want)||simT(x.title,albumOf(want)));if(!a.length)return null;const r={...a[0]};if(!r.synopsis){const s=a.find(x=>x.synopsis&&simT(x.title,r.title));if(s)r.synopsis=s.synopsis}return r}
@@ -786,7 +755,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v28 · 09/12/2026";
+const APP_VERSION="v29 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1022,9 +991,10 @@ $("#add").onclick=()=>{if(db)openDlg(null,tab==="me"?"me":"fam")};
 $("#cancel").onclick=()=>$("#dlg").close();
 $("#save").onclick=async()=>{
   const title=$("#f_t").value.trim();if(!title){$("#f_t").focus();return}
+  if($("#f_int").checked){const a=parseInt($("#f_to").value),z=parseInt($("#f_to2").value);if(!(a>0&&z>a)){alert("Intégrale : indique le premier tome dans « Tome » et le dernier dans « Jusqu’au tome » (par exemple 1 et 3).");return}}
   if($("#save").disabled)return;$("#save").disabled=true;$("#save").textContent="Enregistrement…";
-  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:$("#f_to").value===""?null:parseInt($("#f_to").value)};
-  {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}}
+  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:$("#f_to").value===""?null:parseInt($("#f_to").value),tome_fin:$("#f_int").checked&&$("#f_to2").value!==""?parseInt($("#f_to2").value):null};
+  {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}if(data.tome_fin==null&&!(old&&old.tome_fin))delete data.tome_fin}
   if(/^data:/.test(data.img)&&!demo){try{const bl=await (await fetch(data.img)).blob();data.img=await upImg(bl,"p-"+(editing?editing.id:"n")+"-"+Date.now().toString(36)+".jpg")}catch(_){}}
   if(!editing&&(!data.img||!data.synopsis)){try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn}catch(_){}}
   if(!editing)saveCat(data.cat);
@@ -1033,6 +1003,7 @@ $("#save").onclick=async()=>{
     else await sbw(d=>sb.from("books").insert(d),{...data,shared:$("#f_w").value==="fam"});
     if(editing){const o=[...mine,...fam].find(x=>x.id===editing.id);if(o&&o.img&&o.img!==data.img&&isOurs(o.img)&&!(Array.isArray(o.pics)&&o.pics.includes(o.img)))rmFiles([{img:o.img}])}
     await load();
+    {const v=parseInt($("#f_st").value)||0;if(data.series&&v&&v!==stOf(data.series)){await setStot(norm(data.series),v);render()}}
     $("#dlg").close();
   }catch(e){alert("Impossible d’enregistrer pour le moment.")}
   $("#save").disabled=false;$("#save").textContent="Enregistrer";
@@ -1107,7 +1078,7 @@ $("#detc").addEventListener("click",e=>{const t=e.target.closest(".pt");if(!t)re
 function openDet(s,id){
   const b=(s==="me"?mine:fam).find(x=>x.id===id);if(!b)return;
   const own=b.by===uid,d=`data-s="${s}" data-id="${esc(b.id)}"`;
-  let chips=(b.series?`<span class="chip">${esc(b.series)}${b.tome!=null?" · T"+b.tome:""}</span>`:"")+`<span class="chip">${ST[b.status]||"À lire"}</span>`+(CATS[b.cat]?`<span class="chip">${CATS[b.cat]}</span>`:"");
+  let chips=(b.series?`<span class="chip">${esc(b.series)}${b.tome!=null?" · T"+b.tome+(+b.tome_fin>+b.tome?" à T"+b.tome_fin:""):""}</span>`:"")+`<span class="chip">${ST[b.status]||"À lire"}</span>`+(CATS[b.cat]?`<span class="chip">${CATS[b.cat]}</span>`:"");
   if(+b.rating)chips+=`<span class="chip stars">${"★".repeat(b.rating)}</span>`;
   if(s==="fam"){chips+=`<span class="chip">ajouté par ${esc(who(b.by))}</span>`;if(b.borrowedBy)chips+=`<span class="chip warn">chez ${esc(who(b.borrowedBy))}</span>`}
   let acts="";
@@ -1146,10 +1117,10 @@ function openIdea(k){
   $("#ia_me").onclick=()=>go("me");const f=$("#ia_fam");if(f)f.onclick=()=>go("fam");
   $("#det").showModal();
 }
+$("#totbtn").onclick=openTot;$("#totx").onclick=()=>$("#totd").close();
+$("#toto").onclick=async()=>{const L=[...document.querySelectorAll("#totl .tin")].filter(i=>parseInt(i.value)>0);$("#toto").disabled=true;for(const i of L)await setStot(i.dataset.k,Math.min(999,parseInt(i.value)));$("#toto").disabled=false;$("#totd").close();render()};
 $("#list").onclick=onTile;$("#exp").onclick=onTile;
-$("#serd").onclick=async e=>{if(e.target.closest("#stots")){saveStot();return}
-  if(e.target.closest("#stotg")){const b=e.target.closest("#stotg");b.textContent="Recherche…";b.disabled=true;try{const L=[...mine,...fam].filter(x=>x.series&&norm(x.series)===serCur.key);let t=0;try{t=await guessTotal(L[0].series,L[0].author)}catch(_){}stotA[serCur.key]={t,d:Date.now()};saveA();render();if(!t){const m=$("#serc .mu:last-of-type");const q=$("#serd .row+.mu");if(q)q.textContent="Rien trouvé en ligne pour cette série : indique le total à la main."}}catch(_){}return}
-  if(e.target===$("#serd")||e.target.closest("#serx"))$("#serd").close();else onTile(e)};
+$("#serd").onclick=e=>{if(e.target.closest("#stots")){saveStot();return}if(e.target===$("#serd")||e.target.closest("#serx"))$("#serd").close();else onTile(e)};
 $("#detx").onclick=()=>$("#det").close();
 $("#det").onclick=e=>{if(e.target===$("#det")){$("#det").close();return}if(e.target.closest("button[data-a]")){$("#det").close();onAct(e)}};
 $("#nav").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){selMode=false;sel=new Set();tab=b.dataset.t;render();if(tab==="set")loadAdmin();scrollTo(0,0)}};
