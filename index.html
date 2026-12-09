@@ -542,7 +542,7 @@ async function saveStot(){if(!serCur)return;await setStot(serCur.key,Math.max(0,
 /* ===== Scrinis : total des tomes, état, éditeur, collection (https://scrin.is/fr/api) ===== */
 const SCR="https://scrin.is/api/v1";
 const scrKey=()=>{try{return localStorage.getItem("booky-scrkey")||""}catch(_){return""}};
-let scrLast="";
+let scrLast="",scrOK=false;
 async function scrGet(path){
   const k=scrKey(),hs=k?[{"X-API-Key":k},{Authorization:"Bearer "+k},null]:[null];let r=null,tag="";
   for(const h of hs){
@@ -550,7 +550,7 @@ async function scrGet(path){
     tag="HTTP "+r.status+(h?(h.Authorization?" (Bearer)":" (clé)"):" (sans clé)");
     if(r.status!==401&&r.status!==403)break;
   }
-  scrLast=tag;
+  scrLast=tag;scrOK=!!(r&&r.ok&&tag.indexOf("sans clé")<0&&tag.indexOf("réseau")<0);
   if(!r)return null;
   if(r.status===429||r.status>=500){netErr++;return null}
   if(!r.ok)return null;
@@ -607,7 +607,7 @@ $("#totsc").onclick=async()=>{
     if(!f&&netErr>e0){if(++bad>=3){why=" Quota ou limite atteinte : réessaie plus tard"+(scrKey()?"":" ou ajoute ta clé dans Réglages")+".";break}await new Promise(r=>setTimeout(r,4000));continue}
     bad=0;k++;
     if(f){scrSave(i.dataset.k,f);if(f.total>=d.min&&String(f.total)!==i.placeholder){i.value=f.total;i.style.borderColor="var(--acc)";found++}}
-    await new Promise(r=>setTimeout(r,scrKey()?700:4500));
+    await new Promise(r=>setTimeout(r,scrOK?700:4500));
   }
   totRun=false;$("#totsc").textContent="Chercher sur Scrinis";$("#totst").textContent=found+(totAll?" total(s) changé(s)":" total(s) proposé(s)")+" en rouge : vérifie puis appuie sur Enregistrer."+why;
 };
@@ -627,7 +627,7 @@ $("#scr_all").onclick=async()=>{
     if(!f&&netErr>e0){if(++bad>=3){why=" Limite atteinte : relance plus tard, ça reprendra où ça s'est arrêté.";break}i--;todo.push([k,bs]);await new Promise(r=>setTimeout(r,4000));continue}
     bad=0;
     if(f){ok++;scrSave(k,f);const mn=Math.max(1,...bs.flatMap(tomesOf));if(f.total>=mn&&f.total!==serTotal(k,bs)){await setStot(k,f.total);ch++}}
-    await new Promise(r=>setTimeout(r,scrKey()?700:4500));
+    await new Promise(r=>setTimeout(r,scrOK?700:4500));
   }
   allRun=false;$("#scr_all").textContent="Mettre à jour toutes les BD";$("#scr_p").textContent=ok+" série(s) trouvée(s), "+ch+" total(s) mis à jour."+why;render();
 };
@@ -899,7 +899,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v38 · 09/12/2026";
+const APP_VERSION="v39 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
