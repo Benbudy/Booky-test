@@ -557,17 +557,17 @@ async function scrGet(path){
 }
 const g=(o,...ps)=>{for(const p of ps){let v=o;for(const k of p.split("."))v=v==null?v:v[k];if(v!=null&&v!=="")return v}return null};
 const scrList=j=>j?(Array.isArray(j)?j:(j.items||j.results||j.data||j.series||j.hits||[])):[];
-const scrTitle=x=>String(g(x,"title","name","title_fr","titles.0.title","titles.0")||"");
+const scrTitle=x=>String(g(x,"titles.primary","title","name","title_fr","titles.0.title","titles.0")||"");
 function scrFiche(j){
   if(!j)return null;
   const o=j.data&&!Array.isArray(j.data)&&typeof j.data==="object"?j.data:(j.series&&typeof j.series==="object"&&!Array.isArray(j.series)?j.series:j);
-  let tot=g(o,"volumes_count","volume_count","tomes_count","tome_count","nb_volumes","nb_tomes","total_volumes","volumes_total","number_of_volumes","count_volumes","volumes_published","volume_total");
+  let tot=g(o,"publication.volume_count","volume_count","volumes_count","volume_count","tomes_count","tome_count","nb_volumes","nb_tomes","total_volumes","volumes_total","number_of_volumes","count_volumes","volumes_published","volume_total");
   if(tot==null){const v=g(o,"volumes","tomes");if(Array.isArray(v))tot=v.length}
   tot=parseInt(tot)||0;
   if(!tot&&Array.isArray(o.editions))tot=Math.max(0,...o.editions.map(e=>parseInt(g(e,"volumes_count","volume_count","count","volumes"))||0));
   const cr=g(o,"credits","authors","creators"),au=Array.isArray(cr)?cr.map(c=>typeof c==="string"?c:g(c,"name","person.name","author.name")).filter(Boolean):[];
   const txt=v=>v==null?"":typeof v==="object"?String(g(v,"name","title")||""):String(v);
-  return{id:g(o,"public_n","hub_id","id"),title:scrTitle(o),total:tot,status:({ended:"Terminée",finished:"Terminée",completed:"Terminée",ongoing:"En cours",running:"En cours",cancelled:"Abandonnée",canceled:"Abandonnée",hiatus:"En pause",upcoming:"À paraître"})[txt(g(o,"status","publication_status","state")).toLowerCase()]||txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publisher","editor","editeur")),collection:txt(g(o,"collection","imprint")),summary:txt(g(o,"summary","summaries.0.text","summaries.0"))};
+  return{id:g(o,"public_n","hub_id","id"),title:scrTitle(o),total:tot,status:({ended:"Terminée",finished:"Terminée",completed:"Terminée",ongoing:"En cours",running:"En cours",cancelled:"Abandonnée",canceled:"Abandonnée",hiatus:"En pause",upcoming:"À paraître"})[txt(g(o,"status","publication_status","state")).toLowerCase()]||txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publication.publisher","publisher","editor","editeur")),collection:txt(g(o,"publication.imprint","collection","imprint")),summary:txt(g(o,"summary","summaries.0.text","summaries.0"))};
 }
 /* trouve la fiche d'une série : d'abord par ISBN d'un de ses tomes (exact), sinon par son nom */
 async function scrFind(name,isbn){
@@ -876,7 +876,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v36 · 09/12/2026";
+const APP_VERSION="v37 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
