@@ -273,7 +273,7 @@ input[type=checkbox]{width:auto;padding:0}
   <div class="acts" style="margin-top:10px"><button class="btn ghost sm" id="scr_t" type="button">Tester Scrinis</button></div>
   <div id="scr_m" class="mu" style="margin-top:6px"></div><textarea id="scr_o" rows="9" readonly hidden style="width:100%;margin-top:6px;font-size:.7rem"></textarea></div>
   </details>
-  <div style="display:flex;justify-content:center;align-items:center;gap:12px;margin:18px 0 10px"><span id="appver" class="mu" style="font-size:.78rem"></span><button class="btn ghost sm" id="reloadapp" type="button">↻ Actualiser</button></div>
+<h2>Mise à jour</h2><div class="set"><span id="appver" class="mu"></span><button class="btn ghost sm" id="reloadapp" type="button">↻ Actualiser</button></div>
 <div id="v-adm" hidden><h2>Administration</h2><div id="adm"></div></div>
 </div>
 <div id="msg"></div>
@@ -538,10 +538,14 @@ const SCR="https://scrin.is/api/v1";
 const scrKey=()=>{try{return localStorage.getItem("booky-scrkey")||""}catch(_){return""}};
 let scrLast="";
 async function scrGet(path){
-  const k=scrKey();let r=null;
-  try{r=await fetch(SCR+path,k?{headers:{"X-API-Key":k}}:undefined)}
-  catch(_){if(k){try{r=await fetch(SCR+path)}catch(__){scrLast="réseau/CORS";return null}}else{scrLast="réseau/CORS";return null}}
-  scrLast="HTTP "+r.status;
+  const k=scrKey(),hs=k?[{"X-API-Key":k},{Authorization:"Bearer "+k},null]:[null];let r=null,tag="";
+  for(const h of hs){
+    try{r=await fetch(SCR+path,h?{headers:h}:undefined)}catch(_){r=null;tag="réseau/CORS";continue}
+    tag="HTTP "+r.status+(h?(h.Authorization?" (Bearer)":" (clé)"):" (sans clé)");
+    if(r.status!==401&&r.status!==403)break;
+  }
+  scrLast=tag;
+  if(!r)return null;
   if(r.status===429||r.status>=500){netErr++;return null}
   if(!r.ok)return null;
   try{return await r.json()}catch(_){return null}
@@ -863,7 +867,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v33 · 09/12/2026";
+const APP_VERSION="v34 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
