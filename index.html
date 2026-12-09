@@ -170,10 +170,10 @@ dialog textarea{width:100%}
 .srt-s{display:flex;align-items:center;gap:7px;font-size:.8rem;color:#e0a526}
 .srt-s i{font-style:normal;letter-spacing:1px;font-size:1rem;background:linear-gradient(90deg,#e0a526 var(--p),#cfc9cf var(--p));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 .srt-n{flex:none;width:92px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:600;border-left:1px solid var(--line);margin:16px 0;padding:0 8px}
-.srt-n.ok{color:#6cbf3b}
+.srt-n.ok{color:var(--acc)}
 .srt-n.unk{color:var(--mute)}
-.srt-bar{position:absolute;left:80px;right:0;bottom:0;height:5px;background:color-mix(in srgb,#6cbf3b 18%,transparent)}
-.srt-bar u{display:block;height:100%;background:#6cbf3b}
+.srt-bar{position:absolute;left:80px;right:0;bottom:0;height:5px;background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.srt-bar u{display:block;height:100%;background:var(--acc)}
 #serd .dtt{margin:0;font-size:1.3rem;text-align:center;word-break:break-word}
 #serd .grid{margin-top:14px}
 .sh{margin:18px 0 6px;font-size:.95rem;color:var(--mute);font-weight:normal}
@@ -755,7 +755,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v29 · 09/12/2026";
+const APP_VERSION="v30 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
