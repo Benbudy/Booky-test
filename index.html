@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>BOOKY</title>
 <meta name="theme-color" content="#faf5ec">
 <meta name="mobile-web-app-capable" content="yes">
@@ -353,6 +353,11 @@ input[type=checkbox]{width:auto;padding:0}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+/* pas de zoom de page : seules les images (visionneuse) s'agrandissent */
+(()=>{const zo=()=>{const z=document.getElementById("zoom");return z&&z.open};
+["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>{if(!zo())e.preventDefault()},{passive:false}));
+document.addEventListener("touchmove",e=>{if(e.touches.length>1&&!zo())e.preventDefault()},{passive:false});
+document.documentElement.style.touchAction="manipulation"})();
 const COLORS=["#d9534f","#e8a33d","#2f7d6d","#3b6fb6","#8a5ba8","#6b5444"];
 const ST={alire:"À lire",encours:"En cours",lu:"Lu"};
 const $=s=>document.querySelector(s);
@@ -562,13 +567,13 @@ function scrFiche(j){
   if(!tot&&Array.isArray(o.editions))tot=Math.max(0,...o.editions.map(e=>parseInt(g(e,"volumes_count","volume_count","count","volumes"))||0));
   const cr=g(o,"credits","authors","creators"),au=Array.isArray(cr)?cr.map(c=>typeof c==="string"?c:g(c,"name","person.name","author.name")).filter(Boolean):[];
   const txt=v=>v==null?"":typeof v==="object"?String(g(v,"name","title")||""):String(v);
-  return{id:g(o,"id"),title:scrTitle(o),total:tot,status:txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publisher","editor","editeur")),collection:txt(g(o,"collection","imprint")),summary:txt(g(o,"summary","summaries.0.text","summaries.0"))};
+  return{id:g(o,"public_n","hub_id","id"),title:scrTitle(o),total:tot,status:({ended:"Terminée",finished:"Terminée",completed:"Terminée",ongoing:"En cours",running:"En cours",cancelled:"Abandonnée",canceled:"Abandonnée",hiatus:"En pause",upcoming:"À paraître"})[txt(g(o,"status","publication_status","state")).toLowerCase()]||txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publisher","editor","editeur")),collection:txt(g(o,"collection","imprint")),summary:txt(g(o,"summary","summaries.0.text","summaries.0"))};
 }
 /* trouve la fiche d'une série : d'abord par ISBN d'un de ses tomes (exact), sinon par son nom */
 async function scrFind(name,isbn){
   let id=null;
-  if(isbn){const v=await scrGet("/volumes/lookup?isbn="+isbn);if(v)id=g(v,"series.id","series_id","work.id","work_id","serie_id")}
-  if(!id){const c=scrList(await scrGet("/search?q="+enc(name)+"&limit=8")).find(x=>simT(scrTitle(x),name));if(c)id=g(c,"id","series_id")}
+  if(isbn){const v=await scrGet("/volumes/lookup?isbn="+isbn);if(v)id=g(v,"series.public_n","series.hub_id","series.id","series_id","work.id","work_id","serie_id")}
+  if(!id){const c=scrList(await scrGet("/search?q="+enc(name)+"&limit=8")).find(x=>simT(scrTitle(x),name));if(c)id=g(c,"public_n","hub_id","id","series_id")}
   if(!id)return null;
   return scrFiche(await scrGet("/series/"+id));
 }
@@ -605,7 +610,7 @@ $("#scr_s").onclick=()=>{try{localStorage.setItem("booky-scrkey",$("#scr_k").val
 $("#scr_t").onclick=async()=>{
   const o=$("#scr_o");o.hidden=false;o.value="Test en cours…";let out="";
   const s1=await scrGet("/search?q=Aslak&limit=3");out+="# /search?q=Aslak → "+scrLast+"\n"+JSON.stringify(s1,null,1).slice(0,1400)+"\n\n";
-  const id=g(scrList(s1)[0]||{},"id","series_id");
+  const id=g(scrList(s1)[0]||{},"public_n","hub_id","id","series_id");
   if(id){const s2=await scrGet("/series/"+id);out+="# /series/"+id+" → "+scrLast+"\n"+JSON.stringify(s2,null,1).slice(0,2200)+"\n\n";out+="# lu : "+JSON.stringify(scrFiche(s2)).slice(0,500)}
   o.value=out;
 };
@@ -867,7 +872,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v34 · 09/12/2026";
+const APP_VERSION="v35 · 09/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
