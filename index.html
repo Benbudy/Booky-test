@@ -497,7 +497,7 @@ function serItems(arr,sc){
   arr.forEach(b=>{if(!b.series)return;const k=norm(b.series);if(!g.has(k))g.set(k,{key:k,name:b.series,books:[]});g.get(k).books.push(b)});
   return [...g.values()].map(x=>{
     const cov=new Set();let noT=0;x.books.forEach(b=>{const t=tomesOf(b);if(t.length)t.forEach(v=>cov.add(v));else noT++});
-    const mx=cov.size?Math.max(...cov):0,man=serTotal(x.key,x.books),known=man>0,tot=Math.max(man,mx),miss=[];
+    const one=!cov.size&&x.books.length===1,mx=cov.size?Math.max(...cov):0,man=one?1:serTotal(x.key,x.books),known=man>0,tot=Math.max(man,mx),miss=[];
     if(cov.size&&tot&&tot<=999)for(let t=1;t<=tot;t++)if(!cov.has(t))miss.push(t);
     const n=cov.size+noT,rated=x.books.filter(b=>+b.rating>0),avg=rated.length?rated.reduce((t,b)=>t+b.rating,0)/rated.length:0;
     const byT=[...x.books].sort((a,b)=>(a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome));
@@ -512,7 +512,7 @@ function fillSer(){
   const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
   if(!L.length){$("#serd").close();return}
   const it=serItems(L,sc)[0],keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null,top=Math.max(it.total,...L.map(b=>tomesOf(b).slice(-1)[0]||0)),rows=[],used=new Set();
-  for(let t=top;t>=1;t--){const bs=L.filter(x=>tomesOf(x).includes(t));if(bs.length)bs.forEach(b=>{if(!used.has(b.id)){used.add(b.id);rows.push({b})}});else rows.push({miss:t})}
+  for(let t=top;t>=1;t--){const bs=L.filter(x=>tomesOf(x).includes(t));if(bs.length)bs.forEach(b=>{if(!used.has(b.id)){used.add(b.id);rows.push({b})}});else if(L.some(x=>tomesOf(x).length))rows.push({miss:t})}
   L.filter(b=>!tomesOf(b).length).forEach(b=>rows.push({b}));
   const row=r=>{
     if(r.miss)return `<div class="sr-row miss"><div class="sr-ph" style="overflow:hidden">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.miss])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.miss]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
@@ -899,7 +899,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v39 · 09/12/2026";
+const APP_VERSION="v41 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1169,7 +1169,7 @@ let curDet=null,zl=[],zi=0,zctx=null;
 const galleryOf=b=>[...new Set([b.img,...(Array.isArray(b.pics)?b.pics:[])].filter(Boolean))];
 function bookOf(c){return c&&(c.s==="me"?mine:fam).find(x=>x.id===c.id)}
 function showZ(){
-  const z=$("#zimg"),o=zl[zi];z.onerror=null;z.src=o;
+  const z=$("#zimg"),o=zl[zi];z.onerror=null;z.src=o;zReset();
   const b=bookOf(zctx),own=!!(b&&b.by===uid&&!demo);
   $("#zbar").hidden=!(zl.length>1||own);
   $("#zprev").hidden=$("#znext").hidden=zl.length<2;
@@ -1627,7 +1627,20 @@ document.addEventListener("click",e=>{
   e.stopPropagation();const o=i.currentSrc||i.src,b=bookOf(curDet);
   if(i.closest("#det")&&b){const g=galleryOf(b),k=g.indexOf(b.img);openZoom(k>=0?g:[o],k>=0?k:0,k>=0?curDet:null)}else openZoom([o],0,null);
 },true);
-$("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;$("#zoom").close()};
+/* zoom des couvertures : pincement, glisser, double-tap */
+const ZS={sc:1,x:0,y:0,moved:0,d0:0,sc0:1,p:null,lt:0};
+const zApply=()=>{const z=$("#zimg");z.style.transform=`translate(${ZS.x}px,${ZS.y}px) scale(${ZS.sc})`;z.style.transition=""};
+const zReset=()=>{ZS.sc=1;ZS.x=ZS.y=0;ZS.moved=0;const z=$("#zimg");z.style.transition="transform .2s";z.style.transform=""};
+(()=>{const z=$("#zimg");z.style.touchAction="none";z.style.transformOrigin="center";
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.moved=0}},{passive:true});
+z.addEventListener("touchmove",e=>{e.preventDefault();
+  if(e.touches.length===2){ZS.sc=Math.min(6,Math.max(1,ZS.sc0*dist(e.touches)/ZS.d0));ZS.moved=1;if(ZS.sc===1){ZS.x=ZS.y=0}zApply()}
+  else if(e.touches.length===1&&ZS.sc>1&&ZS.p){ZS.x=e.touches[0].clientX-ZS.p.x;ZS.y=e.touches[0].clientY-ZS.p.y;ZS.moved=1;zApply()}},{passive:false});
+z.addEventListener("touchend",e=>{if(e.touches.length===0){const n=Date.now();if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():(ZS.sc=2.5,zApply());ZS.moved=1;ZS.lt=0}else ZS.lt=n}});
+})();
+$("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;if(ZS.moved){ZS.moved=0;return}if(ZS.sc>1){zReset();return}if(Date.now()-ZS.lt<320){return}setTimeout(()=>{if(!ZS.sc||ZS.sc===1)$("#zoom").close()},320)};
+$("#zoom").addEventListener("close",zReset);
 ["#q","#qe"].forEach(id=>{const i=$(id);if(!i)return;const w=document.createElement("div");w.className="sw";i.parentNode.insertBefore(w,i);w.appendChild(i);
   const b=document.createElement("button");b.type="button";b.className="cx";b.hidden=!i.value;b.setAttribute("aria-label","Effacer la recherche");b.textContent="✕";w.appendChild(b);
   const sync=()=>{b.hidden=!i.value};i.addEventListener("input",sync);
