@@ -324,7 +324,7 @@ input[type=checkbox]{width:auto;padding:0}
   <label>Titre</label><input id="f_t" maxlength="120">
   <label>Auteur</label><input id="f_a" maxlength="80">
   <div class="row"><div style="flex:3"><label>Saga / série</label><input id="f_se" maxlength="80" list="serlist" placeholder="Ex. Astérix"><datalist id="serlist"></datalist></div><div style="flex:1"><label>Tome</label><input id="f_to" inputmode="text" maxlength="9" placeholder="3 ou 1-4"></div></div>
-  <div class="mu" style="margin-top:4px">Intégrale : écris les tomes avec un tiret (par exemple 1-4).</div>
+  <div class="row" style="align-items:flex-end;margin-top:4px"><div style="flex:3"><div class="mu">Intégrale : écris les tomes avec un tiret (par exemple 1-4).</div></div><div style="flex:1"><label>Intégrale n°</label><input id="f_in" inputmode="numeric" maxlength="3" placeholder="1, 2…"></div></div>
   <label>Nombre de tomes de la série (si tu le connais)</label><input id="f_st" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6">
   <label>Catégorie</label><select id="f_c"><option value="poche">Livre de poche</option><option value="grand">Grand format</option><option value="ancien">Ancien livre</option><option value="bd">Bande dessinée</option></select>
   <div class="row">
@@ -398,7 +398,7 @@ async function load(){
   if(b.error){$("#msg").innerHTML='<div class="msg">Impossible de charger les livres.</div>';return}
   (p.data||[]).forEach(r=>names[r.id]=r.name||"Quelqu’un");
   const mp=(p.data||[]).find(r=>r.id===uid);me={can:!!(mp&&(mp.can_share||mp.is_admin)),admin:!!(mp&&mp.is_admin)};if(demo)me={can:true,admin:false};
-  const all=b.data.map(r=>{const t=+r.tome;if(t>=1000){r.tome_fin=t%1000;r.tome=Math.floor(t/1000)}return{...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}});
+  const all=b.data.map(r=>{const t=+r.tome;if(t>=1000){const q=t%1000000;r.integ=Math.floor(t/1000000);r.tome_fin=q%1000;r.tome=Math.floor(q/1000)}return{...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}});
   mine=all.filter(r=>!r.shared);fam=all.filter(r=>r.shared);
   if(!demo)try{localStorage.setItem("booky-c-"+uid,JSON.stringify({all,names,me}))}catch(_){}
   $("#msg").innerHTML="";render();restoreScroll(y0);
@@ -513,10 +513,10 @@ function fillSer0(){
   const it=serItems(L,sc)[0],keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null,top=Math.max(it.total,...L.map(b=>tomesOf(b).slice(-1)[0]||0)),rows=[],used=new Set();
   for(let t=top;t>=1;t--){const bs=L.filter(x=>tomesOf(x).includes(t));if(bs.length)bs.forEach(b=>{if(!used.has(b.id)){used.add(b.id);rows.push({b})}});else if(L.some(x=>tomesOf(x).length))rows.push({miss:t})}
   L.filter(b=>!tomesOf(b).length).forEach(b=>rows.push({b}));
-  const ints=L.filter(x=>+x.tome_fin>+x.tome).sort((a,b)=>a.tome-b.tome).map(x=>x.id);
+  const ints=L.filter(x=>+x.tome_fin>+x.tome&&!(x.integ>0)).sort((a,b)=>a.tome-b.tome).map(x=>x.id);
   const row=r=>{
     if(r.miss)return `<div class="sr-row miss"><div class="sr-ph" style="overflow:hidden">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.miss])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.miss]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
-    const b=r.b,t=tomesOf(b),ii=ints.indexOf(b.id),lab=ii>=0?"Intégrale "+(ii+1)+" · tomes "+t[0]+" à "+t[t.length-1]:t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"",own=b.by===uid;
+    const b=r.b,t=tomesOf(b),ii=ints.indexOf(b.id),inum=b.integ>0?b.integ:ii+1,lab=(+b.tome_fin>+b.tome)?"Intégrale "+inum+" · tomes "+t[0]+" à "+t[t.length-1]:t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"",own=b.by===uid;
     return `<div class="tile sr-row" data-s="${b._s}" data-id="${esc(b.id)}"><div class="srt-c sr-rc">${cover(b)}</div><div class="sr-m"><b>${esc(albTitle(b,it.name))}</b>${starsOf(+b.rating||0)}${lab?`<span class="mu">${lab}</span>`:""}</div><button class="sr-ck${b.status==="lu"?" on":""}${own?"":" ro"}" type="button" data-id="${esc(b.id)}" aria-label="Lu">${b.status==="lu"?"✓":""}</button></div>`};
   const au=[...new Set(L.flatMap(b=>String(b.author||"").split(/,| & /).map(x=>x.trim()).filter(Boolean)))],syn=(L.find(b=>b.synopsis&&tomesOf(b)[0]===1)||L.find(b=>b.synopsis)||{}).synopsis||"",cat=CATS[(L[0]||{}).cat]||"";
   $("#sert").textContent=it.name;
@@ -710,7 +710,7 @@ function openDlg(b,w){
   editing=b?{id:b.id,w}:null;
   $("#dt").textContent=b?"Modifier le livre":"Nouveau livre";
   $("#f_t").value=b?b.title:"";$("#f_a").value=b?b.author||"":"";
-  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?(+b.tome_fin>+b.tome?b.tome+"-"+b.tome_fin:b.tome):"";fillSt();
+  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?(+b.tome_fin>+b.tome?b.tome+"-"+b.tome_fin:b.tome):"";$("#f_in").value=b&&+b.tome_fin>+b.tome&&b.integ>0?b.integ:"";fillSt();
   $("#serlist").innerHTML=[...new Set([...mine,...fam].map(x=>x.series).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join("");
   $("#f_s").value=b?b.status||"alire":"alire";$("#f_r").value=b?b.rating||0:0;
   $("#f_w").value=(w==="me"||!me.can)?"me":"fam";$("#f_w").disabled=!!b||!me.can;
@@ -911,7 +911,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v45 · 10/12/2026";
+const APP_VERSION="v46 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1150,7 +1150,7 @@ $("#save").onclick=async()=>{
   const tm=String($("#f_to").value).trim().match(/^(\d{1,3})\s*(?:[-–—]|à|a)\s*(\d{1,3})$/),tA=tm?+tm[1]:(parseInt($("#f_to").value)||null),tZ=tm&&+tm[2]>tA?+tm[2]:0;
   const keepY=scrollY;
   if($("#save").disabled)return;$("#save").disabled=true;$("#save").textContent="Enregistrement…";
-  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:tA==null||tA<0?null:(tZ?tA*1000+tZ:tA)};
+  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:tA==null||tA<0?null:(tZ?(Math.min(999,parseInt($("#f_in").value)||0)*1000000)+tA*1000+tZ:tA)};
   {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}}
   if(/^data:/.test(data.img)&&!demo){try{const bl=await (await fetch(data.img)).blob();data.img=await upImg(bl,"p-"+(editing?editing.id:"n")+"-"+Date.now().toString(36)+".jpg")}catch(_){}}
   if(!editing&&(!data.img||!data.synopsis)){try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn}catch(_){}}
