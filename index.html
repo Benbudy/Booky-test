@@ -323,9 +323,8 @@ input[type=checkbox]{width:auto;padding:0}
   <input type="file" id="file2" accept="image/*" hidden>
   <label>Titre</label><input id="f_t" maxlength="120">
   <label>Auteur</label><input id="f_a" maxlength="80">
-  <div class="row"><div style="flex:3"><label>Saga / série</label><input id="f_se" maxlength="80" list="serlist" placeholder="Ex. Astérix"><datalist id="serlist"></datalist></div><div style="flex:1"><label>Tome</label><input id="f_to" type="number" inputmode="numeric" min="0" max="999" placeholder="N°"></div></div>
-  <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.85rem;color:var(--ink)"><input type="checkbox" id="f_int">Intégrale / coffret (regroupe plusieurs tomes)</label>
-  <div id="f_intr" hidden><label>Jusqu’au tome (le champ « Tome » = premier tome)</label><input id="f_to2" type="number" inputmode="numeric" min="1" max="999" placeholder="Ex. 3"></div>
+  <div class="row"><div style="flex:3"><label>Saga / série</label><input id="f_se" maxlength="80" list="serlist" placeholder="Ex. Astérix"><datalist id="serlist"></datalist></div><div style="flex:1"><label>Tome</label><input id="f_to" inputmode="text" maxlength="9" placeholder="3 ou 1-4"></div></div>
+  <div class="mu" style="margin-top:4px">Intégrale : écris les tomes avec un tiret (par exemple 1-4).</div>
   <label>Nombre de tomes de la série (si tu le connais)</label><input id="f_st" type="number" inputmode="numeric" min="0" max="999" placeholder="Ex. 6">
   <label>Catégorie</label><select id="f_c"><option value="poche">Livre de poche</option><option value="grand">Grand format</option><option value="ancien">Ancien livre</option><option value="bd">Bande dessinée</option></select>
   <div class="row">
@@ -380,7 +379,6 @@ async function sbw(make,rows){
     if(!col||!COLSQL[col])break;
     const strip=o=>{const c={...o};delete c[col];return c};
     rows=Array.isArray(rows)?rows.map(strip):strip(rows);
-    if(!sqlWarned.has(COLSQL[col])){sqlWarned.add(COLSQL[col]);alert("Pour enregistrer cette information, ajoute d’abord ceci dans Supabase (SQL Editor, puis Run) :\n\n"+COLSQL[col])}
     r=await make(rows);
   }
   if(r.error)throw r.error;return r;
@@ -400,7 +398,7 @@ async function load(){
   if(b.error){$("#msg").innerHTML='<div class="msg">Impossible de charger les livres.</div>';return}
   (p.data||[]).forEach(r=>names[r.id]=r.name||"Quelqu’un");
   const mp=(p.data||[]).find(r=>r.id===uid);me={can:!!(mp&&(mp.can_share||mp.is_admin)),admin:!!(mp&&mp.is_admin)};if(demo)me={can:true,admin:false};
-  const all=b.data.map(r=>({...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}));
+  const all=b.data.map(r=>{const t=+r.tome;if(t>=1000){r.tome_fin=t%1000;r.tome=Math.floor(t/1000)}return{...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}});
   mine=all.filter(r=>!r.shared);fam=all.filter(r=>r.shared);
   if(!demo)try{localStorage.setItem("booky-c-"+uid,JSON.stringify({all,names,me}))}catch(_){}
   $("#msg").innerHTML="";render();restoreScroll(y0);
@@ -712,7 +710,7 @@ function openDlg(b,w){
   editing=b?{id:b.id,w}:null;
   $("#dt").textContent=b?"Modifier le livre":"Nouveau livre";
   $("#f_t").value=b?b.title:"";$("#f_a").value=b?b.author||"":"";
-  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?b.tome:"";$("#f_int").checked=!!(b&&+b.tome_fin>+b.tome);$("#f_to2").value=b&&+b.tome_fin>+b.tome?b.tome_fin:"";$("#f_intr").hidden=!$("#f_int").checked;fillSt();
+  $("#f_se").value=b&&b.series||"";$("#f_to").value=b&&b.tome!=null?(+b.tome_fin>+b.tome?b.tome+"-"+b.tome_fin:b.tome):"";fillSt();
   $("#serlist").innerHTML=[...new Set([...mine,...fam].map(x=>x.series).filter(Boolean))].sort().map(x=>`<option value="${esc(x)}">`).join("");
   $("#f_s").value=b?b.status||"alire":"alire";$("#f_r").value=b?b.rating||0:0;
   $("#f_w").value=(w==="me"||!me.can)?"me":"fam";$("#f_w").disabled=!!b||!me.can;
@@ -725,7 +723,7 @@ function openDlg(b,w){
 let curImg="",catSel="";
 const stOf=n=>{const k=norm(n);return k?serTotal(k,[...mine,...fam].filter(b=>b.series&&norm(b.series)===k)):0};
 const fillSt=()=>{$("#f_st").value=stOf($("#f_se").value)||""};
-$("#f_int").onchange=()=>{$("#f_intr").hidden=!$("#f_int").checked};
+
 $("#f_se").onchange=()=>{if(!$("#f_st").value)fillSt()};
 $("#f_c").onchange=()=>{if(!editing)saveCat($("#f_c").value)};
 
@@ -913,7 +911,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v44 · 10/12/2026";
+const APP_VERSION="v45 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1149,11 +1147,11 @@ $("#add").onclick=()=>{if(db)openDlg(null,tab==="me"?"me":"fam")};
 $("#cancel").onclick=()=>$("#dlg").close();
 $("#save").onclick=async()=>{
   const title=$("#f_t").value.trim();if(!title){$("#f_t").focus();return}
-  if($("#f_int").checked){const a=parseInt($("#f_to").value),z=parseInt($("#f_to2").value);if(!(a>0&&z>a)){alert("Intégrale : indique le premier tome dans « Tome » et le dernier dans « Jusqu’au tome » (par exemple 1 et 3).");return}}
+  const tm=String($("#f_to").value).trim().match(/^(\d{1,3})\s*(?:[-–—]|à|a)\s*(\d{1,3})$/),tA=tm?+tm[1]:(parseInt($("#f_to").value)||null),tZ=tm&&+tm[2]>tA?+tm[2]:0;
   const keepY=scrollY;
   if($("#save").disabled)return;$("#save").disabled=true;$("#save").textContent="Enregistrement…";
-  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:$("#f_to").value===""?null:parseInt($("#f_to").value),tome_fin:$("#f_int").checked&&$("#f_to2").value!==""?parseInt($("#f_to2").value):null};
-  {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}if(data.tome_fin==null&&!(old&&old.tome_fin))delete data.tome_fin}
+  const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:tA==null||tA<0?null:(tZ?tA*1000+tZ:tA)};
+  {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}}
   if(/^data:/.test(data.img)&&!demo){try{const bl=await (await fetch(data.img)).blob();data.img=await upImg(bl,"p-"+(editing?editing.id:"n")+"-"+Date.now().toString(36)+".jpg")}catch(_){}}
   if(!editing&&(!data.img||!data.synopsis)){try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn}catch(_){}}
   if(!editing)saveCat(data.cat);
