@@ -560,7 +560,7 @@ const g=(o,...ps)=>{for(const p of ps){let v=o;for(const k of p.split("."))v=v==
 const scrList=j=>j?(Array.isArray(j)?j:(j.items||j.results||j.data||j.series||j.hits||[])):[];
 const scrTitle=x=>String(g(x,"titles.primary","title","name","title_fr","titles.0.title","titles.0")||"");
 const scrCovers=o=>{const m={};(Array.isArray(o.volumes)?o.volumes:[]).forEach(v=>{const n=parseInt(v.n);if(!(n>0)||m[n])return;if(v.kind&&v.kind!=="volume")return;if(v.variant)return;const c=Array.isArray(v.covers)?v.covers[0]:null,u=c&&(typeof c==="string"?c:g(c,"cdn_url","url"));if(u)m[n]=String(u).replace(/^\/cdn\/covers\//,"")});return m};
-const scrImg=u=>u?(/^https?:/.test(u)?u:"https://scrin.is/cdn/covers/"+u):"";
+const scrImg=u=>u?(/^https?:/.test(u)?u:u[0]==="/"?"https://scrin.is"+u:"https://scrin.is/cdn/covers/"+u):"";
 function scrFiche(j){
   if(!j)return null;
   const o=j.data&&!Array.isArray(j.data)&&typeof j.data==="object"?j.data:(j.series&&typeof j.series==="object"&&!Array.isArray(j.series)?j.series:j);
@@ -578,7 +578,18 @@ async function scrFind(name,isbn){
   if(isbn){const v=await scrGet("/volumes/lookup?isbn="+isbn);if(v)id=g(v,"series.public_n","series.hub_id","series.id","series_id","work.id","work_id","serie_id")}
   if(!id){const c=scrList(await scrGet("/search?q="+enc(name)+"&limit=8")).find(x=>simT(scrTitle(x),name));if(c)id=g(c,"public_n","hub_id","id","series_id")}
   if(!id)return null;
-  return scrFiche(await scrGet("/series/"+id));
+  const j=await scrGet("/series/"+id);scrRawLast=j;return scrFiche(j);
+}
+let scrRawLast=null;
+/* 4e de couverture + autres couvertures d'un livre (via Scrinis) */
+async function scrVol(b){
+  const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,""),f=await scrFind(b.series||b.title,isbn),j=scrRawLast;
+  if(!f||!j)return null;
+  const vols=Array.isArray(j.volumes)?j.volumes:[],txt=v=>v==null?"":typeof v==="object"?"":String(v);
+  const v=vols.find(x=>isbn&&String(x.isbn_13||"").replace(/[^0-9Xx]/g,"")===isbn)||vols.find(x=>b.tome!=null&&+x.n===+b.tome&&!x.variant&&(!x.kind||x.kind==="volume"));
+  const sm=x=>x?txt(g(x,"summary","summaries.0.text","summaries.0")):"";
+  const covers=[...new Set((v&&Array.isArray(v.covers)?v.covers:[]).map(c=>scrImg(String(typeof c==="string"?c:g(c,"cdn_url","url")||"").replace(/^\/cdn\/covers\//,""))).filter(Boolean))];
+  return{syn:sm(v)||f.summary||"",covers};
 }
 let scrInfo={};try{scrInfo=JSON.parse(localStorage.getItem("booky-scr")||"{}")}catch(_){}
 const scrSave=(k,f)=>{scrInfo[k]={total:f.total,status:f.status,publisher:f.publisher,collection:f.collection,cv:f.cv||{},t:Date.now()};try{localStorage.setItem("booky-scr",JSON.stringify(scrInfo))}catch(_){}};
@@ -883,6 +894,7 @@ async function synMore(t,a){
 async function findSyn(b){
   const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,""),fr=x=>x&&!isEn(x)?x:"";let s="";
   if(isbn){const l=await gbooks("isbn:"+isbn,3),x=l.find(y=>fr(y.synopsis));if(x)s=x.synopsis;if(!s){const o=await olIsbn(isbn);if(o)s=fr(o.synopsis)}}
+  if(!s&&b.cat==="bd"&&scrKey()){try{const v=await scrVol(b);if(v&&v.syn)s=v.syn}catch(_){}}
   return s||await synMore(b.title,b.author);
 }
 async function lookup(isbn){
@@ -899,7 +911,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v42 · 10/12/2026";
+const APP_VERSION="v43 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1231,13 +1243,17 @@ function openDet(s,id){
   $("#detc").innerHTML=`<div class="dbig">${cover(b)}</div><h3 class="dtt">${esc(b.title)}</h3><div class="au dau">${esc(b.author||"Auteur inconnu")}</div><div class="chips dch">${chips}</div>`
     +(b.isbn?`<div class="au" style="margin-top:12px;color:var(--mute);font-size:.85rem;text-align:center">ISBN ${esc(b.isbn)}</div>`:"")
     +(b.synopsis?`<p class="syn">${esc(b.synopsis)}</p>`:"")
-    +(own&&(!b.img||!b.synopsis)?`<button class="btn sm ghost" id="enr" style="margin-top:10px">Compléter couverture et synopsis</button>`:"");
+    +(own&&(!b.img||!b.synopsis||(b.cat==="bd"&&galleryOf(b).length<2))?`<button class="btn sm ghost" id="enr" style="margin-top:10px">Compléter synopsis, couverture et pages</button>`:"");
   curDet={s,id};
   {const own=b.by===uid,g=galleryOf(b);
    if(own||g.length>1)$("#detc").insertAdjacentHTML("beforeend",`<div class="pics"><div class="ph"><b>Photos et pages${g.length?" ("+g.length+")":""}</b>${own&&!demo?'<button class="btn sm ghost" id="pa" type="button">+ Ajouter</button>':""}</div>${g.length?`<div class="pr">${g.map((u,k)=>`<img class="pt${u===b.img?" cv":""}" data-g="${k}" loading="lazy" decoding="async" alt="" src="${esc(u)}">`).join("")}</div>`:'<div class="mu">Ajoute des photos de pages, de la tranche ou une autre couverture, puis choisis celle à afficher.</div>'}</div>`);}
   $("#detc").insertAdjacentHTML("beforeend",`<div class="dacts">${own?`<button class="btn dmain" data-a="edit" ${d}>Modifier la fiche</button>`:""}${acts?`<div class="acts">${acts}</div>`:""}</div>`);
   const pa=$("#pa");if(pa)pa.onclick=()=>$("#pf").click();
-  const en=$("#enr");if(en)en.onclick=async()=>{en.textContent="Recherche…";const g=await findInfo({isbn:b.isbn,title:b.title,author:b.author});if(!g.img&&!g.synopsis){en.textContent="Rien trouvé";return}const img=b.img||g.img;try{await ok(sb.from("books").update({img,synopsis:b.synopsis||g.synopsis,isbn:b.isbn||g.isbn}).eq("id",b.id));await load();openDet(s,id)}catch(_){en.textContent="Échec"}};
+  const en=$("#enr");if(en)en.onclick=async()=>{en.textContent="Recherche…";const g=await findInfo({isbn:b.isbn,title:b.title,author:b.author});let sv=null;if(b.cat==="bd"){try{sv=await scrVol(b)}catch(_){}}
+    const cvs=sv?sv.covers:[],img=b.img||g.img||cvs[0]||"",syn=b.synopsis||g.synopsis||(sv&&sv.syn)||"",pics=[...new Set([...(Array.isArray(b.pics)?b.pics:[]),...cvs])].filter(u=>u&&u!==img);
+    const newPics="pics" in b&&pics.length>(Array.isArray(b.pics)?b.pics.length:0);
+    if(!img&&!syn&&!newPics){en.textContent="Rien trouvé";return}
+    try{const patch={img,synopsis:syn,isbn:b.isbn||g.isbn};if(newPics)patch.pics=pics;await sbw(d=>sb.from("books").update(d).eq("id",b.id),patch);await load();openDet(s,id)}catch(_){en.textContent="Échec"}};
   if(!$("#det").open){$("#det").showModal();$("#det").scrollTop=0;requestAnimationFrame(()=>{$("#det").scrollTop=0})}
 }
 function surprise(){const a=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))],u=a.filter(b=>b.status==="alire"),p=u.length?u:a;if(p.length){const b=p[Math.floor(Math.random()*p.length)];openDet(b._s,b.id)}}
