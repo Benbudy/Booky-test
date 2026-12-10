@@ -507,16 +507,18 @@ const serRow=x=>`<div class="srt" data-sn="${esc(x.key)}" ${x.solo?`data-id="${e
 let serCur=null;
 const rng=a=>{const o=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j-i>=2?"T"+a[i]+" à T"+a[j]:a.slice(i,j+1).map(t=>"T"+t).join(", "));i=j+1}return o.join(", ")};
 const albTitle=(b,name)=>{const t=String(b.title||""),p=t.split(" - ");if(p.length>1)return p.slice(1).join(" - ").trim()||t;return t.replace(new RegExp("^"+String(name).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*(?:t(?:ome)?\\.?\\s*\\d+)?\\s*[:,–-]?\\s*","i"),"").trim()||t};
-function fillSer(){
+function fillSer(){const sd=$("#serd"),sy=sd.scrollTop;fillSer0();if(sy)sd.scrollTop=sy}
+function fillSer0(){
   const {key,sc}=serCur,tg=(a,t)=>a.map(b=>({...b,_s:t})),pool=sc==="me"?tg(mine,"me"):sc==="fam"?tg(fam,"fam"):[...tg(mine,"me"),...tg(fam,"fam")];
   const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
   if(!L.length){$("#serd").close();return}
   const it=serItems(L,sc)[0],keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null,top=Math.max(it.total,...L.map(b=>tomesOf(b).slice(-1)[0]||0)),rows=[],used=new Set();
   for(let t=top;t>=1;t--){const bs=L.filter(x=>tomesOf(x).includes(t));if(bs.length)bs.forEach(b=>{if(!used.has(b.id)){used.add(b.id);rows.push({b})}});else if(L.some(x=>tomesOf(x).length))rows.push({miss:t})}
   L.filter(b=>!tomesOf(b).length).forEach(b=>rows.push({b}));
+  const ints=L.filter(x=>+x.tome_fin>+x.tome).sort((a,b)=>a.tome-b.tome).map(x=>x.id);
   const row=r=>{
     if(r.miss)return `<div class="sr-row miss"><div class="sr-ph" style="overflow:hidden">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.miss])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.miss]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
-    const b=r.b,t=tomesOf(b),lab=t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"",own=b.by===uid;
+    const b=r.b,t=tomesOf(b),ii=ints.indexOf(b.id),lab=ii>=0?"Intégrale "+(ii+1)+" · tomes "+t[0]+" à "+t[t.length-1]:t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"",own=b.by===uid;
     return `<div class="tile sr-row" data-s="${b._s}" data-id="${esc(b.id)}"><div class="srt-c sr-rc">${cover(b)}</div><div class="sr-m"><b>${esc(albTitle(b,it.name))}</b>${starsOf(+b.rating||0)}${lab?`<span class="mu">${lab}</span>`:""}</div><button class="sr-ck${b.status==="lu"?" on":""}${own?"":" ro"}" type="button" data-id="${esc(b.id)}" aria-label="Lu">${b.status==="lu"?"✓":""}</button></div>`};
   const au=[...new Set(L.flatMap(b=>String(b.author||"").split(/,| & /).map(x=>x.trim()).filter(Boolean)))],syn=(L.find(b=>b.synopsis&&tomesOf(b)[0]===1)||L.find(b=>b.synopsis)||{}).synopsis||"",cat=CATS[(L[0]||{}).cat]||"";
   $("#sert").textContent=it.name;
@@ -911,7 +913,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v43 · 10/12/2026";
+const APP_VERSION="v44 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1148,6 +1150,7 @@ $("#cancel").onclick=()=>$("#dlg").close();
 $("#save").onclick=async()=>{
   const title=$("#f_t").value.trim();if(!title){$("#f_t").focus();return}
   if($("#f_int").checked){const a=parseInt($("#f_to").value),z=parseInt($("#f_to2").value);if(!(a>0&&z>a)){alert("Intégrale : indique le premier tome dans « Tome » et le dernier dans « Jusqu’au tome » (par exemple 1 et 3).");return}}
+  const keepY=scrollY;
   if($("#save").disabled)return;$("#save").disabled=true;$("#save").textContent="Enregistrement…";
   const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:$("#f_to").value===""?null:parseInt($("#f_to").value),tome_fin:$("#f_int").checked&&$("#f_to2").value!==""?parseInt($("#f_to2").value):null};
   {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}if(data.tome_fin==null&&!(old&&old.tome_fin))delete data.tome_fin}
@@ -1160,6 +1163,7 @@ $("#save").onclick=async()=>{
     if(editing){const o=[...mine,...fam].find(x=>x.id===editing.id);if(o&&o.img&&o.img!==data.img&&isOurs(o.img)&&!(Array.isArray(o.pics)&&o.pics.includes(o.img)))rmFiles([{img:o.img}])}
     await load();
     {const v=parseInt($("#f_st").value)||0;if(data.series&&v&&v!==stOf(data.series)){await setStot(norm(data.series),v);render()}}
+    restoreScroll(keepY);setTimeout(()=>restoreScroll(keepY),60);
     $("#dlg").close();
   }catch(e){alert("Impossible d’enregistrer pour le moment.")}
   $("#save").disabled=false;$("#save").textContent="Enregistrer";
@@ -1652,8 +1656,8 @@ const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.moved=0}},{passive:true});
 z.addEventListener("touchmove",e=>{e.preventDefault();
   if(e.touches.length===2){ZS.sc=Math.min(6,Math.max(1,ZS.sc0*dist(e.touches)/ZS.d0));ZS.moved=1;if(ZS.sc===1){ZS.x=ZS.y=0}zApply()}
-  else if(e.touches.length===1&&ZS.sc>1&&ZS.p){ZS.x=e.touches[0].clientX-ZS.p.x;ZS.y=e.touches[0].clientY-ZS.p.y;ZS.moved=1;zApply()}},{passive:false});
-z.addEventListener("touchend",e=>{if(e.touches.length===0){const n=Date.now();if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():(ZS.sc=2.5,zApply());ZS.moved=1;ZS.lt=0}else ZS.lt=n}});
+  else if(e.touches.length===1&&ZS.sc>1&&ZS.p){{const lx=z.offsetWidth*(ZS.sc-1)/2+60,ly=z.offsetHeight*(ZS.sc-1)/2+60;ZS.x=Math.max(-lx,Math.min(lx,e.touches[0].clientX-ZS.p.x));ZS.y=Math.max(-ly,Math.min(ly,e.touches[0].clientY-ZS.p.y))}ZS.moved=1;zApply()}},{passive:false});
+z.addEventListener("touchend",e=>{if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y}}if(e.touches.length===0){const n=Date.now();if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():(ZS.sc=2.5,zApply());ZS.moved=1;ZS.lt=0}else ZS.lt=n}});
 })();
 $("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;if(ZS.moved){ZS.moved=0;return}if(ZS.sc>1){zReset();return}if(Date.now()-ZS.lt<320){return}setTimeout(()=>{if(!ZS.sc||ZS.sc===1)$("#zoom").close()},320)};
 $("#zoom").addEventListener("close",zReset);
