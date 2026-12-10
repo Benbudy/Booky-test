@@ -668,7 +668,8 @@ let tk=0;addEventListener("scroll",()=>{if(!tk){tk=1;requestAnimationFrame(()=>{
 const byTitle=(a,b)=>(a.title||"").localeCompare(b.title||"","fr",{numeric:true});
 const match=(b,q)=>!q||((b.title||"")+" "+(b.author||"")+" "+(b.series||"")).toLowerCase().includes(q);
 
-function render(){
+function render(){const y=document.querySelector("dialog[open]")?scrollY:0;render0();if(y){restoreScroll(y);setTimeout(()=>restoreScroll(y),60)}}
+function render0(){
   ["lib","exp","set"].forEach(v=>$("#v-"+v).hidden=v!==(tab==="fam"||tab==="me"?"lib":tab));
   const lib=tab==="fam"||tab==="me";$("#selbtn").hidden=!lib;$("#selbtn").classList.toggle("on",selMode&&lib);$("#selbar").hidden=!(selMode&&lib);if(selMode&&lib)updSel();
   setV();$("#add").hidden=tab==="set"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set";$("#list").className=gcls();
@@ -914,7 +915,7 @@ async function lookup(isbn){
   say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v48 · 10/12/2026";
+const APP_VERSION="v49 · 10/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
