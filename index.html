@@ -242,6 +242,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
   <div class="set"><span>Apparence</span>
     <select id="theme"><option value="">Automatique</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
   </div>
+  <h2>Mise à jour des livres</h2><div class="set" style="display:block"><div class="mu">Complète tous tes livres d’un coup : synopsis et couvertures manquants, couvertures nettement plus grandes, photos d’albums et totaux des séries BD. Rien n’est supprimé, et les couvertures que tu as ajoutées toi-même sont conservées.</div><div class="acts" style="margin-top:10px"><button class="btn" id="up_all" type="button">Tout mettre à jour</button><button class="btn ghost" id="up_x" type="button" hidden>Arrêter</button></div><div id="up_s" class="mu" style="margin-top:8px"></div></div>
   <details class="acc"><summary>Importer / exporter</summary>
   <div class="set" style="display:block">
     <label class="lb" style="margin-top:0">Importer un fichier CSV (livres ou BD)</label>
@@ -1278,31 +1279,7 @@ function openDet(s,id){
   const en=$("#enr");if(en)en.onclick=async()=>{
     const lab="Compléter synopsis, couverture et pages",note=t=>{const m=$("#enm");if(m)m.textContent=t},fin=()=>{en.disabled=false;en.textContent=lab};
     en.disabled=true;en.textContent="Recherche…";note("");
-    const why=[],did=[],patch={};let g={},sv=null;
-    try{g=await findInfo({isbn:b.isbn,title:b.title,author:b.author})||{}}catch(_){why.push("les bases en ligne ne répondent pas, réessaie plus tard")}
-    if(b.cat==="bd"){try{sv=await scrVol(b)}catch(_){}if(!sv)why.push(scrKey()?"Scrinis ne connaît pas cet album (ou la limite de requêtes est atteinte)":"pas de clé Scrinis dans Réglages")}
-    const cvs=sv?sv.covers:[];
-    /* synopsis : on complète s'il manque ; s'il existe, on ne propose de le remplacer que si le nouveau est nettement plus complet (ou si l'actuel n'est pas en français) */
-    const ns=(sv&&sv.syn)||g.synopsis||"",cur=b.synopsis||"";
-    if(!ns)why.push("aucun synopsis en français trouvé");
-    else if(!cur){patch.synopsis=ns;did.push("synopsis")}
-    else if(ns!==cur&&(isEn(cur)||ns.length>cur.length*1.3)){
-      if(confirm("Un synopsis plus complet a été trouvé. Remplacer l’actuel ?\n\nActuel : "+cur.slice(0,160)+"…\n\nTrouvé : "+ns.slice(0,160)+"…")){patch.synopsis=ns;did.push("synopsis remplacé")}
-      else why.push("synopsis actuel conservé")}
-    /* couverture : on prend la plus grande des candidates ; si le livre en a déjà une, on ne propose de la remplacer que si la nouvelle est nettement plus grande */
-    const cands=[...new Set([g.img,cvs[0]].filter(Boolean))];let best=null,oldImg="";
-    for(const u of cands){const d=await imgDims(u);if(d&&(!best||d.h>best.d.h))best={u,d}}
-    if(!best)why.push("aucune couverture trouvée en ligne");
-    else if(best.u!==b.img){
-      if(!b.img){patch.img=best.u;did.push("couverture")}
-      else if(isManual(b.img))why.push("ta couverture ajoutée à la main est conservée");
-      else{const od=await imgDims(b.img);
-        if(!od||best.d.h>od.h*1.3){
-          if(!od||confirm("Une couverture plus grande a été trouvée ("+best.d.w+"×"+best.d.h+(od?" au lieu de "+od.w+"×"+od.h:"")+"). La remplacer ?\nL’ancienne restera dans « Photos et pages ».")){oldImg=od?b.img:"";patch.img=best.u;did.push("couverture remplacée")}
-          else why.push("couverture actuelle conservée")}}}
-    const fi=patch.img||b.img,curP=Array.isArray(b.pics)?b.pics:[],pics=[...new Set([...curP,...cvs,oldImg])].filter(u=>u&&u!==fi),newPics="pics" in b&&pics.length>curP.length;
-    if(newPics){patch.pics=pics;if(pics.length-curP.length>0)did.push("photos et pages")}
-    if(!b.isbn&&g.isbn)patch.isbn=g.isbn;
+    const {patch,did,why}=await enrichBook(b,false);
     const msg=(did.length?"Mis à jour : "+did.join(", ")+". ":"Rien à modifier. ")+(why.length?"Non modifié : "+why.join(" ; ")+".":"");
     if(!Object.keys(patch).length){note(msg);fin();return}
     try{await sbw(d=>sb.from("books").update(d).eq("id",b.id),patch);await load();openDet(s,id);note(msg)}
@@ -1525,6 +1502,68 @@ const PX=(u,w=700,h=1050,q=88)=>"https://wsrv.nl/?url="+enc(u)+"&w="+w+"&h="+h+"
 const isOurs=u=>/\/storage\/v1\/object\/public\/covers\//.test(u||"");
 /* taille réelle d'une image (par le proxy, sans agrandissement) : sert à comparer deux couvertures */
 const imgDims=async u=>{try{const r=await fetch(PX(u,2000,3000,50));if(!r.ok)return null;const bm=await createImageBitmap(await r.blob()),d={w:bm.width,h:bm.height};if(bm.close)bm.close();return d}catch(_){return null}};
+/* Cherche synopsis, couverture et pages d'un livre. Renvoie ce qu'il faut changer (patch), ce qui a été fait (did) et pourquoi le reste ne l'a pas été (why).
+   bulk=false : fiche d'un livre, on te demande confirmation avant de remplacer. bulk=true : mise à jour générale, on complète ce qui manque et on ne remplace que ce qui est nettement moins bon. */
+async function enrichBook(b,bulk){
+  const why=[],did=[],patch={};let g={},sv=null;
+  try{g=await findInfo({isbn:b.isbn,title:b.title,author:b.author,light:!!(bulk&&b.synopsis)})||{}}catch(_){why.push("les bases en ligne ne répondent pas, réessaie plus tard")}
+  if(b.cat==="bd"){try{sv=await scrVol(b)}catch(_){}if(!sv)why.push(scrKey()?"Scrinis ne connaît pas cet album (ou la limite de requêtes est atteinte)":"pas de clé Scrinis dans Réglages")}
+  const cvs=sv?sv.covers:[];
+  /* synopsis : on complète s'il manque ; sinon on remplace seulement s'il n'est pas en français (ou, sur une fiche, si le nouveau est nettement plus complet) */
+  const ns=(sv&&sv.syn)||g.synopsis||"",cur=b.synopsis||"";
+  if(!ns){if(!cur)why.push("aucun synopsis en français trouvé")}
+  else if(!cur){patch.synopsis=ns;did.push("synopsis")}
+  else if(ns!==cur&&(isEn(cur)||(!bulk&&ns.length>cur.length*1.3))){
+    if(bulk||confirm("Un synopsis plus complet a été trouvé. Remplacer l’actuel ?\n\nActuel : "+cur.slice(0,160)+"…\n\nTrouvé : "+ns.slice(0,160)+"…")){patch.synopsis=ns;did.push("synopsis remplacé")}
+    else why.push("synopsis actuel conservé")}
+  /* couverture : la plus grande des candidates ; si le livre en a déjà une, on ne la remplace que si la nouvelle est nettement plus grande (l'ancienne reste dans « Photos et pages ») */
+  const cands=[...new Set([g.img,cvs[0]].filter(Boolean))];let best=null,oldImg="";
+  for(const u of cands){const d=await imgDims(u);if(d&&(!best||d.h>best.d.h))best={u,d}}
+  if(!best)why.push("aucune couverture trouvée en ligne");
+  else if(best.u!==b.img){
+    if(!b.img){patch.img=best.u;did.push("couverture")}
+    else if(isManual(b.img))why.push("ta couverture ajoutée à la main est conservée");
+    else{const od=await imgDims(b.img);
+      if(!od||best.d.h>od.h*(bulk?1.5:1.3)){
+        if(!od||bulk||confirm("Une couverture plus grande a été trouvée ("+best.d.w+"×"+best.d.h+(od?" au lieu de "+od.w+"×"+od.h:"")+"). La remplacer ?\nL’ancienne restera dans « Photos et pages ».")){oldImg=od?b.img:"";patch.img=best.u;did.push("couverture remplacée")}
+        else why.push("couverture actuelle conservée")}}}
+  const fi=patch.img||b.img,curP=Array.isArray(b.pics)?b.pics:[],pics=[...new Set([...curP,...cvs,oldImg])].filter(u=>u&&u!==fi);
+  if("pics" in b&&pics.length>curP.length){patch.pics=pics;did.push("photos et pages")}
+  if(!b.isbn&&g.isbn)patch.isbn=g.isbn;
+  return{patch,did,why,found:!!(g.found||g.img||g.synopsis||sv)};
+}
+/* ===== Réglages : tout mettre à jour ===== */
+let upRun=false,upDone={};try{upDone=JSON.parse(localStorage.getItem("booky-allup")||"{}")}catch(_){}
+const upSave=()=>{try{localStorage.setItem("booky-allup",JSON.stringify(upDone))}catch(_){}};
+$("#up_x").onclick=()=>{upRun=false};
+$("#up_all").onclick=async()=>{
+  const st=$("#up_s");if(demo){st.textContent="Indisponible en mode aperçu.";return}
+  if(upRun||cvRun||enRun||allRun){st.textContent="Une autre mise à jour est déjà en cours.";return}
+  const now=Date.now(),mineAll=[...mine,...fam.filter(b=>b.by===uid)],L=mineAll.filter(b=>!(upDone[b.id]&&now-upDone[b.id]<2592e6));
+  if(!mineAll.length){st.textContent="Aucun livre à mettre à jour.";return}
+  if(!L.length){if(!confirm("Tous tes livres ont été vérifiés ces 30 derniers jours. Tout revérifier ?"))return;upDone={};L.push(...mineAll)}
+  if(!confirm("Mettre à jour "+L.length+" livre(s) ?\n\n• on complète les synopsis et couvertures qui manquent\n• on remplace seulement un synopsis non français ou une couverture nettement plus petite (l’ancienne reste dans « Photos et pages »)\n• tes couvertures ajoutées à la main sont conservées\n• ça peut durer longtemps : garde la page ouverte, tu peux arrêter et reprendre plus tard"))return;
+  upRun=true;$("#up_x").hidden=false;$("#up_all").disabled=true;
+  const tot={syn:0,cov:0,pic:0,same:0,err:0};let done=0,idx=0,bad=0,why="";
+  const worker=async()=>{while(upRun){const b=L[idx++];if(!b)return;
+    const e0=netErr;let r=null;try{r=await enrichBook(b,true)}catch(_){}
+    if(!r||(!r.found&&netErr>e0)){if(++bad>=6){why=" Les sources ne répondent plus (limite de requêtes) : relance plus tard, ça reprendra là où ça s’est arrêté.";upRun=false;return}await new Promise(k=>setTimeout(k,2500));continue}
+    bad=0;
+    if(Object.keys(r.patch).length){
+      try{await sbw(d=>sb.from("books").update(d).eq("id",b.id),r.patch);Object.assign(b,r.patch);r.did.forEach(x=>{if(/^synopsis/.test(x))tot.syn++;else if(/^couverture/.test(x))tot.cov++;else tot.pic++})}catch(_){tot.err++}
+    }else tot.same++;
+    upDone[b.id]=Date.now();done++;
+    st.textContent="Mise à jour : "+done+" / "+L.length+" · "+tot.syn+" synopsis, "+tot.cov+" couverture(s) (ne quitte pas la page)";
+    if(done%20===0)upSave();
+    await new Promise(k=>setTimeout(k,250));
+  }};
+  await Promise.all([worker(),worker()]);
+  upSave();const stopped=!upRun&&idx<L.length;upRun=false;$("#up_x").hidden=true;$("#up_all").disabled=false;
+  st.textContent=done+" livre(s) vérifié(s) : "+tot.syn+" synopsis ajouté(s)/remplacé(s), "+tot.cov+" couverture(s) ajoutée(s)/remplacée(s), "+tot.pic+" avec nouvelles photos, "+tot.same+" déjà complet(s)"+(tot.err?", "+tot.err+" erreur(s)":"")+"."+(stopped&&!why?" Arrêté : relance pour continuer.":"")+why;
+  try{await load()}catch(_){}
+  /* séries BD : totaux, état, éditeur (nécessite la clé Scrinis) */
+  if(!stopped&&!why&&scrKey()&&[...mine,...fam].some(b=>b.series&&b.cat==="bd")){st.textContent+=" Mise à jour des séries BD…";try{await $("#scr_all").onclick()}catch(_){}st.textContent=st.textContent.replace(" Mise à jour des séries BD…"," Séries BD : "+$("#scr_p").textContent)}
+};
 const isbn10=i=>{if(!/^978\d{10}$/.test(i))return"";const d=i.slice(3,12);let s=0;for(let k=0;k<9;k++)s+=(10-k)*+d[k];const c=(11-s%11)%11;return d+(c===10?"X":String(c))};
 async function fetchCover(b){
   const i=String(b.isbn||"").replace(/[^0-9Xx]/g,""),src=[],t=isbn10(i);
