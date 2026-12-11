@@ -575,6 +575,8 @@ async function scrGet(path){
 }
 const g=(o,...ps)=>{for(const p of ps){let v=o;for(const k of p.split("."))v=v==null?v:v[k];if(v!=null&&v!=="")return v}return null};
 const scrList=j=>j?(Array.isArray(j)?j:(j.items||j.results||j.data||j.series||j.hits||[])):[];
+/* résumé Scrinis : objet {kind,lang,text,…} (et liste summaries[]) ; on prend le texte, en français de préférence */
+const scrSum=o=>{if(!o)return"";const L=[o.summary,...(Array.isArray(o.summaries)?o.summaries:[])].filter(x=>x&&typeof x==="object"&&x.text),f=L.find(x=>x.lang==="fr")||L[0];return f?String(f.text):(typeof o.summary==="string"?o.summary:"")};
 const scrTitle=x=>String(g(x,"titles.primary","title","name","title_fr","titles.0.title","titles.0")||"");
 const scrCovers=o=>{const m={};(Array.isArray(o.volumes)?o.volumes:[]).forEach(v=>{const n=parseInt(v.n);if(!(n>0)||m[n])return;if(v.kind&&v.kind!=="volume")return;if(v.variant)return;const c=Array.isArray(v.covers)?v.covers[0]:null,u=c&&(typeof c==="string"?c:g(c,"cdn_url","url"));if(u)m[n]=String(u).replace(/^\/cdn\/covers\//,"")});return m};
 const scrImg=u=>u?(/^https?:/.test(u)?u:u[0]==="/"?"https://scrin.is"+u:"https://scrin.is/cdn/covers/"+u):"";
@@ -587,7 +589,7 @@ function scrFiche(j){
   if(!tot&&Array.isArray(o.editions))tot=Math.max(0,...o.editions.map(e=>parseInt(g(e,"volumes_count","volume_count","count","volumes"))||0));
   const cr=g(o,"credits","authors","creators"),au=Array.isArray(cr)?cr.map(c=>typeof c==="string"?c:g(c,"name","person.name","author.name")).filter(Boolean):[];
   const txt=v=>v==null?"":typeof v==="object"?String(g(v,"name","title")||""):String(v);
-  return{id:g(o,"public_n","hub_id","id"),title:scrTitle(o),total:tot,status:({ended:"Terminée",finished:"Terminée",completed:"Terminée",ongoing:"En cours",running:"En cours",cancelled:"Abandonnée",canceled:"Abandonnée",hiatus:"En pause",upcoming:"À paraître"})[txt(g(o,"status","publication_status","state")).toLowerCase()]||txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publication.publisher","publisher","editor","editeur")),collection:txt(g(o,"publication.imprint","collection","imprint")),summary:txt(g(o,"summary","summaries.0.text","summaries.0")),cv:scrCovers(o)};
+  return{id:g(o,"public_n","hub_id","id"),title:scrTitle(o),total:tot,status:({ended:"Terminée",finished:"Terminée",completed:"Terminée",ongoing:"En cours",running:"En cours",cancelled:"Abandonnée",canceled:"Abandonnée",hiatus:"En pause",upcoming:"À paraître"})[txt(g(o,"status","publication_status","state")).toLowerCase()]||txt(g(o,"status","publication_status","state")),authors:[...new Set(au)],publisher:txt(g(o,"publication.publisher","publisher","editor","editeur")),collection:txt(g(o,"publication.imprint","collection","imprint")),summary:strip(scrSum(o)),cv:scrCovers(o)};
 }
 /* trouve la fiche d'une série : d'abord par ISBN d'un de ses tomes (exact), sinon par son nom */
 async function scrFind(name,isbn){
@@ -602,9 +604,9 @@ let scrRawLast=null;
 async function scrVol(b){
   const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,""),f=await scrFind(b.series||b.title,isbn),j=scrRawLast;
   if(!f||!j)return null;
-  const vols=Array.isArray(j.volumes)?j.volumes:[],txt=v=>v==null?"":typeof v==="object"?"":String(v);
+  const vols=Array.isArray(j.volumes)?j.volumes:[];
   const v=vols.find(x=>isbn&&String(x.isbn_13||"").replace(/[^0-9Xx]/g,"")===isbn)||vols.find(x=>b.tome!=null&&+x.n===+b.tome&&!x.variant&&(!x.kind||x.kind==="volume"));
-  const sm=x=>x?txt(g(x,"summary","summaries.0.text","summaries.0")):"";
+  const sm=x=>strip(scrSum(x));
   const covers=[...new Set((v&&Array.isArray(v.covers)?v.covers:[]).map(c=>scrImg(String(typeof c==="string"?c:g(c,"cdn_url","url")||"").replace(/^\/cdn\/covers\//,""))).filter(Boolean))];
   return{syn:sm(v)||f.summary||"",covers};
 }
@@ -915,8 +917,8 @@ async function synMore(t,a){
 /* recherche réservée aux synopsis : pas d'image, donc beaucoup plus rapide */
 async function findSyn(b){
   const isbn=String(b.isbn||"").replace(/[^0-9Xx]/g,""),fr=x=>x&&!isEn(x)?x:"";let s="";
-  if(isbn){const l=await gbooks("isbn:"+isbn,3),x=l.find(y=>fr(y.synopsis));if(x)s=x.synopsis;if(!s){const o=await olIsbn(isbn);if(o)s=fr(o.synopsis)}}
-  if(!s&&b.cat==="bd"&&scrKey()){try{const v=await scrVol(b);if(v&&v.syn)s=v.syn}catch(_){}}
+  if(b.cat==="bd"){try{const v=await scrVol(b);if(v&&v.syn)s=v.syn}catch(_){}} /* BD : Scrinis d'abord (4e de couverture de l'album) */
+  if(!s&&isbn){const l=await gbooks("isbn:"+isbn,3),x=l.find(y=>fr(y.synopsis));if(x)s=x.synopsis;if(!s){const o=await olIsbn(isbn);if(o)s=fr(o.synopsis)}}
   return s||await synMore(b.title,b.author);
 }
 async function lookup(isbn){
@@ -1267,17 +1269,44 @@ function openDet(s,id){
   $("#detc").innerHTML=`<div class="dbig">${cover(b)}</div><h3 class="dtt">${esc(b.title)}</h3><div class="au dau">${esc(b.author||"Auteur inconnu")}</div><div class="chips dch">${chips}</div>`
     +(b.isbn?`<div class="au" style="margin-top:12px;color:var(--mute);font-size:.85rem;text-align:center">ISBN ${esc(b.isbn)}</div>`:"")
     +(b.synopsis?`<p class="syn">${esc(b.synopsis)}</p>`:"")
-    +(own&&(!b.img||!b.synopsis||(b.cat==="bd"&&galleryOf(b).length<2))?`<button class="btn sm ghost" id="enr" style="margin-top:10px">Compléter synopsis, couverture et pages</button>`:"");
+    +(own?`<button class="btn sm ghost" id="enr" style="margin-top:10px">Compléter synopsis, couverture et pages</button><div class="mu" id="enm" style="margin-top:6px"></div>`:"");
   curDet={s,id};
   {const own=b.by===uid,g=galleryOf(b);
    if(own||g.length>1)$("#detc").insertAdjacentHTML("beforeend",`<div class="pics"><div class="ph"><b>Photos et pages${g.length?" ("+g.length+")":""}</b>${own&&!demo?'<button class="btn sm ghost" id="pa" type="button">+ Ajouter</button>':""}</div>${g.length?`<div class="pr">${g.map((u,k)=>`<img class="pt${u===b.img?" cv":""}" data-g="${k}" loading="lazy" decoding="async" alt="" src="${esc(u)}">`).join("")}</div>`:'<div class="mu">Ajoute des photos de pages, de la tranche ou une autre couverture, puis choisis celle à afficher.</div>'}</div>`);}
   $("#detc").insertAdjacentHTML("beforeend",`<div class="dacts">${own?`<button class="btn dmain" data-a="edit" ${d}>Modifier la fiche</button>`:""}${acts?`<div class="acts">${acts}</div>`:""}</div>`);
   const pa=$("#pa");if(pa)pa.onclick=()=>$("#pf").click();
-  const en=$("#enr");if(en)en.onclick=async()=>{en.textContent="Recherche…";const g=await findInfo({isbn:b.isbn,title:b.title,author:b.author});let sv=null;if(b.cat==="bd"){try{sv=await scrVol(b)}catch(_){}}
-    const cvs=sv?sv.covers:[],img=b.img||g.img||cvs[0]||"",syn=b.synopsis||g.synopsis||(sv&&sv.syn)||"",pics=[...new Set([...(Array.isArray(b.pics)?b.pics:[]),...cvs])].filter(u=>u&&u!==img);
-    const newPics="pics" in b&&pics.length>(Array.isArray(b.pics)?b.pics.length:0);
-    if(!img&&!syn&&!newPics){en.textContent="Rien trouvé";return}
-    try{const patch={img,synopsis:syn,isbn:b.isbn||g.isbn};if(newPics)patch.pics=pics;await sbw(d=>sb.from("books").update(d).eq("id",b.id),patch);await load();openDet(s,id)}catch(_){en.textContent="Échec"}};
+  const en=$("#enr");if(en)en.onclick=async()=>{
+    const lab="Compléter synopsis, couverture et pages",note=t=>{const m=$("#enm");if(m)m.textContent=t},fin=()=>{en.disabled=false;en.textContent=lab};
+    en.disabled=true;en.textContent="Recherche…";note("");
+    const why=[],did=[],patch={};let g={},sv=null;
+    try{g=await findInfo({isbn:b.isbn,title:b.title,author:b.author})||{}}catch(_){why.push("les bases en ligne ne répondent pas, réessaie plus tard")}
+    if(b.cat==="bd"){try{sv=await scrVol(b)}catch(_){}if(!sv)why.push(scrKey()?"Scrinis ne connaît pas cet album (ou la limite de requêtes est atteinte)":"pas de clé Scrinis dans Réglages")}
+    const cvs=sv?sv.covers:[];
+    /* synopsis : on complète s'il manque ; s'il existe, on ne propose de le remplacer que si le nouveau est nettement plus complet (ou si l'actuel n'est pas en français) */
+    const ns=(sv&&sv.syn)||g.synopsis||"",cur=b.synopsis||"";
+    if(!ns)why.push("aucun synopsis en français trouvé");
+    else if(!cur){patch.synopsis=ns;did.push("synopsis")}
+    else if(ns!==cur&&(isEn(cur)||ns.length>cur.length*1.3)){
+      if(confirm("Un synopsis plus complet a été trouvé. Remplacer l’actuel ?\n\nActuel : "+cur.slice(0,160)+"…\n\nTrouvé : "+ns.slice(0,160)+"…")){patch.synopsis=ns;did.push("synopsis remplacé")}
+      else why.push("synopsis actuel conservé")}
+    /* couverture : on prend la plus grande des candidates ; si le livre en a déjà une, on ne propose de la remplacer que si la nouvelle est nettement plus grande */
+    const cands=[...new Set([g.img,cvs[0]].filter(Boolean))];let best=null,oldImg="";
+    for(const u of cands){const d=await imgDims(u);if(d&&(!best||d.h>best.d.h))best={u,d}}
+    if(!best)why.push("aucune couverture trouvée en ligne");
+    else if(best.u!==b.img){
+      if(!b.img){patch.img=best.u;did.push("couverture")}
+      else if(isManual(b.img))why.push("ta couverture ajoutée à la main est conservée");
+      else{const od=await imgDims(b.img);
+        if(!od||best.d.h>od.h*1.3){
+          if(!od||confirm("Une couverture plus grande a été trouvée ("+best.d.w+"×"+best.d.h+(od?" au lieu de "+od.w+"×"+od.h:"")+"). La remplacer ?\nL’ancienne restera dans « Photos et pages ».")){oldImg=od?b.img:"";patch.img=best.u;did.push("couverture remplacée")}
+          else why.push("couverture actuelle conservée")}}}
+    const fi=patch.img||b.img,curP=Array.isArray(b.pics)?b.pics:[],pics=[...new Set([...curP,...cvs,oldImg])].filter(u=>u&&u!==fi),newPics="pics" in b&&pics.length>curP.length;
+    if(newPics){patch.pics=pics;if(pics.length-curP.length>0)did.push("photos et pages")}
+    if(!b.isbn&&g.isbn)patch.isbn=g.isbn;
+    const msg=(did.length?"Mis à jour : "+did.join(", ")+". ":"Rien à modifier. ")+(why.length?"Non modifié : "+why.join(" ; ")+".":"");
+    if(!Object.keys(patch).length){note(msg);fin();return}
+    try{await sbw(d=>sb.from("books").update(d).eq("id",b.id),patch);await load();openDet(s,id);note(msg)}
+    catch(_){note("Enregistrement impossible pour le moment.");fin()}};
   if(!$("#det").open){$("#det").showModal();$("#det").scrollTop=0;requestAnimationFrame(()=>{$("#det").scrollTop=0})}
 }
 function surprise(){const a=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))],u=a.filter(b=>b.status==="alire"),p=u.length?u:a;if(p.length){const b=p[Math.floor(Math.random()*p.length)];openDet(b._s,b.id)}}
@@ -1494,6 +1523,8 @@ $("#se_b").onclick=async()=>{
 /* proxy d’images : grand format (700×1050, q88) pour ce qu’on enregistre ; petit format pour simplement vérifier qu’une image est valide */
 const PX=(u,w=700,h=1050,q=88)=>"https://wsrv.nl/?url="+enc(u)+"&w="+w+"&h="+h+"&fit=inside&we&output=jpg&il&q="+q;
 const isOurs=u=>/\/storage\/v1\/object\/public\/covers\//.test(u||"");
+/* taille réelle d'une image (par le proxy, sans agrandissement) : sert à comparer deux couvertures */
+const imgDims=async u=>{try{const r=await fetch(PX(u,2000,3000,50));if(!r.ok)return null;const bm=await createImageBitmap(await r.blob()),d={w:bm.width,h:bm.height};if(bm.close)bm.close();return d}catch(_){return null}};
 const isbn10=i=>{if(!/^978\d{10}$/.test(i))return"";const d=i.slice(3,12);let s=0;for(let k=0;k<9;k++)s+=(10-k)*+d[k];const c=(11-s%11)%11;return d+(c===10?"X":String(c))};
 async function fetchCover(b){
   const i=String(b.isbn||"").replace(/[^0-9Xx]/g,""),src=[],t=isbn10(i);
@@ -1703,7 +1734,7 @@ document.addEventListener("click",e=>{
 },true);
 /* zoom des couvertures : pincement, glisser, double-tap */
 /* zoom des couvertures : pincement, double-tap, molette ; le zoom se fait vers l'endroit touché et on peut ensuite déplacer l'image jusqu'à n'importe quel bord */
-const ZS={sc:1,x:0,y:0,moved:0,d0:0,sc0:1,p:null,lt:0,lp:null};
+const ZS={sc:1,x:0,y:0,moved:0,d0:0,sc0:1,p:null,lt:0,lp:null,sw:null};
 const zApply=t=>{const z=$("#zimg");z.style.transition=t?"transform .2s":"";z.style.transform=`translate(${ZS.x}px,${ZS.y}px) scale(${ZS.sc})`};
 const zReset=()=>{ZS.sc=1;ZS.x=ZS.y=0;ZS.moved=0;const z=$("#zimg");z.style.transition="transform .2s";z.style.transform=""};
 /* garde l'image dans l'écran : on peut atteindre tous les bords, mais pas la perdre de vue */
@@ -1711,15 +1742,20 @@ const zClamp=()=>{const z=$("#zimg"),w=z.offsetWidth,h=z.offsetHeight,lx=Math.ab
 /* change l'échelle en gardant fixe le point (px,py) de l'écran */
 const zAt=(ns,px,py)=>{const z=$("#zimg"),r=z.getBoundingClientRect(),cx=r.left+r.width/2-ZS.x,cy=r.top+r.height/2-ZS.y,dx=px-cx,dy=py-cy;
   ns=Math.min(8,Math.max(1,ns));const kk=ns/ZS.sc;ZS.x=dx-kk*(dx-ZS.x);ZS.y=dy-kk*(dy-ZS.y);ZS.sc=ns;if(ns===1){ZS.x=ZS.y=0}zApply()}; /* pendant le geste le point reste sous les doigts ; l'image est recadrée en douceur à la fin (zSettle) */
+const zGo=d=>{if(zl.length<2)return;zi=(zi+d+zl.length)%zl.length;showZ();const z=$("#zimg");z.style.transition="none";z.style.transform=`translateX(${d*60}px)`;z.style.opacity=".25";void z.offsetWidth;z.style.transition="transform .2s,opacity .2s";z.style.transform="";z.style.opacity="";ZS.moved=1};
 const zSettle=()=>{if(ZS.sc>1){zClamp();zApply(1)}};const zSettleSoon=deb(zSettle,180);
 (()=>{const z=$("#zimg");z.style.touchAction="none";z.style.transformOrigin="center";
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
-z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.moved=0}},{passive:true});
+z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.sw={x:e.touches[0].clientX,y:e.touches[0].clientY};ZS.moved=0}if(e.touches.length===2)ZS.sw=null},{passive:true});
 z.addEventListener("touchmove",e=>{e.preventDefault();
   if(e.touches.length===2){const m=mid(e.touches);zAt(ZS.sc0*dist(e.touches)/ZS.d0,m.x,m.y);ZS.moved=1}
+  else if(e.touches.length===1&&ZS.sc<=1.01&&ZS.sw&&zl.length>1){const dx=e.touches[0].clientX-ZS.sw.x;if(Math.abs(dx)>8){ZS.moved=1;ZS.x=dx*.8;zApply()}}
   else if(e.touches.length===1&&ZS.sc>1&&ZS.p){ZS.x=e.touches[0].clientX-ZS.p.x;ZS.y=e.touches[0].clientY-ZS.p.y;zClamp();ZS.moved=1;zApply()}},{passive:false});
 z.addEventListener("touchend",e=>{if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y}}
-  if(e.touches.length===0){const n=Date.now(),t=e.changedTouches[0];if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():zAt(2.5,t.clientX,t.clientY);ZS.moved=1;ZS.lt=0}else ZS.lt=n;zSettle()}});
+  if(e.touches.length===0){const n=Date.now(),t=e.changedTouches[0];
+    if(ZS.sc<=1.01&&ZS.sw&&zl.length>1){const dx=t.clientX-ZS.sw.x,dy=t.clientY-ZS.sw.y;ZS.sw=null;
+      if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){zGo(dx<0?1:-1);ZS.lt=0;return}
+      if(ZS.x){zReset();ZS.moved=1;ZS.lt=0;return}}if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():zAt(2.5,t.clientX,t.clientY);ZS.moved=1;ZS.lt=0}else ZS.lt=n;zSettle()}});
 /* ordinateur : molette pour zoomer vers le curseur, glisser pour déplacer */
 z.addEventListener("wheel",e=>{e.preventDefault();zAt(ZS.sc*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY);ZS.moved=1;zSettleSoon()},{passive:false});
 z.addEventListener("mousedown",e=>{if(ZS.sc>1){e.preventDefault();ZS.lp={x:e.clientX-ZS.x,y:e.clientY-ZS.y};ZS.moved=0}});
@@ -1728,6 +1764,7 @@ addEventListener("mouseup",()=>{if(ZS.lp){ZS.lp=null;zSettle()}});
 })();
 $("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;if(e.target.closest("#zx")){ZS.moved=0;$("#zoom").close();return}if(ZS.moved){ZS.moved=0;return}if(ZS.sc>1){zReset();return}if(Date.now()-ZS.lt<320){return}setTimeout(()=>{if(!ZS.sc||ZS.sc===1)$("#zoom").close()},320)};
 $("#zoom").addEventListener("close",zReset);
+document.addEventListener("keydown",e=>{if(!$("#zoom").open||zl.length<2)return;if(e.key==="ArrowRight")zGo(1);else if(e.key==="ArrowLeft")zGo(-1)});
 ["#q","#qe"].forEach(id=>{const i=$(id);if(!i)return;const w=document.createElement("div");w.className="sw";i.parentNode.insertBefore(w,i);w.appendChild(i);
   const b=document.createElement("button");b.type="button";b.className="cx";b.hidden=!i.value;b.setAttribute("aria-label","Effacer la recherche");b.textContent="✕";w.appendChild(b);
   const sync=()=>{b.hidden=!i.value};i.addEventListener("input",sync);
