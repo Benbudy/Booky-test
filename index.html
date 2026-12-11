@@ -51,11 +51,11 @@ img.cov{object-fit:contain;object-position:center;border-radius:0;box-shadow:non
 .gen.has .cvi{opacity:1}
 .gen.has>b,.gen.has>i{display:none}
 .book .gen.has .cvi,#det .gen.has .cvi{filter:drop-shadow(2px 3px 5px rgba(0,0,0,.3))}
-#zoom{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;background:#fff;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);overflow:hidden;cursor:zoom-out}
+#zoom{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;background:transparent;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);overflow:hidden;cursor:zoom-out}
 #zoom[open]{display:flex;align-items:center;justify-content:center}
-#zoom::backdrop{background:#fff}
-#zoom[open]::after{content:"✕";position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:18px;font:22px/1 sans-serif;color:#777}
-#zimg{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;margin:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.28))}
+#zoom::backdrop{background:rgba(0,0,0,.92)}
+#zx{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;z-index:4;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font:20px/1 sans-serif;padding:0;display:flex;align-items:center;justify-content:center}
+#zimg{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;margin:auto;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5));-webkit-user-drag:none;user-select:none}
 #selbar{position:fixed;left:8px;right:8px;bottom:calc(52px + env(safe-area-inset-bottom,0px)*.35);z-index:21;display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;box-shadow:0 4px 18px rgba(0,0,0,.25)}
 #selbar span{flex:1;font-size:.85rem}
 #selbtn.on{background:var(--ink);color:var(--bg)}
@@ -343,7 +343,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
   <div class="foot"><button class="btn ghost" id="cancel">Annuler</button><button class="btn" id="save">Enregistrer</button></div>
 </dialog>
 
-<dialog id="zoom"><img id="zimg" alt=""><div id="zbar" hidden><button class="btn sm ghost" id="zprev" type="button">‹</button><button class="btn sm" id="zcov" type="button">Utiliser comme couverture</button><button class="btn sm ghost" id="zdel" type="button" style="color:var(--acc)">Supprimer</button><button class="btn sm ghost" id="znext" type="button">›</button></div></dialog>
+<dialog id="zoom"><img id="zimg" alt=""><button id="zx" type="button" aria-label="Fermer">✕</button><div id="zbar" hidden><button class="btn sm ghost" id="zprev" type="button">‹</button><button class="btn sm" id="zcov" type="button">Utiliser comme couverture</button><button class="btn sm ghost" id="zdel" type="button" style="color:var(--acc)">Supprimer</button><button class="btn sm ghost" id="znext" type="button">›</button></div></dialog>
 <input type="file" id="pf" accept="image/*" multiple hidden>
 <dialog id="cam"><h2 style="margin:0 0 8px">Scanner le code-barres</h2>
 <div class="camv"><video id="camvid" playsinline muted autoplay></video><div class="camline"></div></div>
@@ -1702,18 +1702,31 @@ document.addEventListener("click",e=>{
   if(i.closest("#det")&&b){const g=galleryOf(b),k=g.indexOf(b.img);openZoom(k>=0?g:[o],k>=0?k:0,k>=0?curDet:null)}else openZoom([o],0,null);
 },true);
 /* zoom des couvertures : pincement, glisser, double-tap */
-const ZS={sc:1,x:0,y:0,moved:0,d0:0,sc0:1,p:null,lt:0};
-const zApply=()=>{const z=$("#zimg");z.style.transform=`translate(${ZS.x}px,${ZS.y}px) scale(${ZS.sc})`;z.style.transition=""};
+/* zoom des couvertures : pincement, double-tap, molette ; le zoom se fait vers l'endroit touché et on peut ensuite déplacer l'image jusqu'à n'importe quel bord */
+const ZS={sc:1,x:0,y:0,moved:0,d0:0,sc0:1,p:null,lt:0,lp:null};
+const zApply=t=>{const z=$("#zimg");z.style.transition=t?"transform .2s":"";z.style.transform=`translate(${ZS.x}px,${ZS.y}px) scale(${ZS.sc})`};
 const zReset=()=>{ZS.sc=1;ZS.x=ZS.y=0;ZS.moved=0;const z=$("#zimg");z.style.transition="transform .2s";z.style.transform=""};
+/* garde l'image dans l'écran : on peut atteindre tous les bords, mais pas la perdre de vue */
+const zClamp=()=>{const z=$("#zimg"),w=z.offsetWidth,h=z.offsetHeight,lx=Math.abs(w*ZS.sc-innerWidth)/2+w*.15,ly=Math.abs(h*ZS.sc-innerHeight)/2+h*.15;ZS.x=Math.max(-lx,Math.min(lx,ZS.x));ZS.y=Math.max(-ly,Math.min(ly,ZS.y))};
+/* change l'échelle en gardant fixe le point (px,py) de l'écran */
+const zAt=(ns,px,py)=>{const z=$("#zimg"),r=z.getBoundingClientRect(),cx=r.left+r.width/2-ZS.x,cy=r.top+r.height/2-ZS.y,dx=px-cx,dy=py-cy;
+  ns=Math.min(8,Math.max(1,ns));const kk=ns/ZS.sc;ZS.x=dx-kk*(dx-ZS.x);ZS.y=dy-kk*(dy-ZS.y);ZS.sc=ns;if(ns===1){ZS.x=ZS.y=0}zApply()}; /* pendant le geste le point reste sous les doigts ; l'image est recadrée en douceur à la fin (zSettle) */
+const zSettle=()=>{if(ZS.sc>1){zClamp();zApply(1)}};const zSettleSoon=deb(zSettle,180);
 (()=>{const z=$("#zimg");z.style.touchAction="none";z.style.transformOrigin="center";
-const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
 z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.moved=0}},{passive:true});
 z.addEventListener("touchmove",e=>{e.preventDefault();
-  if(e.touches.length===2){ZS.sc=Math.min(6,Math.max(1,ZS.sc0*dist(e.touches)/ZS.d0));ZS.moved=1;if(ZS.sc===1){ZS.x=ZS.y=0}zApply()}
-  else if(e.touches.length===1&&ZS.sc>1&&ZS.p){{const lx=z.offsetWidth*(ZS.sc-1)/2+60,ly=z.offsetHeight*(ZS.sc-1)/2+60;ZS.x=Math.max(-lx,Math.min(lx,e.touches[0].clientX-ZS.p.x));ZS.y=Math.max(-ly,Math.min(ly,e.touches[0].clientY-ZS.p.y))}ZS.moved=1;zApply()}},{passive:false});
-z.addEventListener("touchend",e=>{if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y}}if(e.touches.length===0){const n=Date.now();if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():(ZS.sc=2.5,zApply());ZS.moved=1;ZS.lt=0}else ZS.lt=n}});
+  if(e.touches.length===2){const m=mid(e.touches);zAt(ZS.sc0*dist(e.touches)/ZS.d0,m.x,m.y);ZS.moved=1}
+  else if(e.touches.length===1&&ZS.sc>1&&ZS.p){ZS.x=e.touches[0].clientX-ZS.p.x;ZS.y=e.touches[0].clientY-ZS.p.y;zClamp();ZS.moved=1;zApply()}},{passive:false});
+z.addEventListener("touchend",e=>{if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y}}
+  if(e.touches.length===0){const n=Date.now(),t=e.changedTouches[0];if(!ZS.moved&&n-ZS.lt<320){ZS.sc>1?zReset():zAt(2.5,t.clientX,t.clientY);ZS.moved=1;ZS.lt=0}else ZS.lt=n;zSettle()}});
+/* ordinateur : molette pour zoomer vers le curseur, glisser pour déplacer */
+z.addEventListener("wheel",e=>{e.preventDefault();zAt(ZS.sc*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY);ZS.moved=1;zSettleSoon()},{passive:false});
+z.addEventListener("mousedown",e=>{if(ZS.sc>1){e.preventDefault();ZS.lp={x:e.clientX-ZS.x,y:e.clientY-ZS.y};ZS.moved=0}});
+addEventListener("mousemove",e=>{if(!ZS.lp)return;ZS.x=e.clientX-ZS.lp.x;ZS.y=e.clientY-ZS.lp.y;zClamp();ZS.moved=1;zApply()});
+addEventListener("mouseup",()=>{if(ZS.lp){ZS.lp=null;zSettle()}});
 })();
-$("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;if(ZS.moved){ZS.moved=0;return}if(ZS.sc>1){zReset();return}if(Date.now()-ZS.lt<320){return}setTimeout(()=>{if(!ZS.sc||ZS.sc===1)$("#zoom").close()},320)};
+$("#zoom").onclick=e=>{if(e.target.closest("#zbar"))return;if(e.target.closest("#zx")){ZS.moved=0;$("#zoom").close();return}if(ZS.moved){ZS.moved=0;return}if(ZS.sc>1){zReset();return}if(Date.now()-ZS.lt<320){return}setTimeout(()=>{if(!ZS.sc||ZS.sc===1)$("#zoom").close()},320)};
 $("#zoom").addEventListener("close",zReset);
 ["#q","#qe"].forEach(id=>{const i=$(id);if(!i)return;const w=document.createElement("div");w.className="sw";i.parentNode.insertBefore(w,i);w.appendChild(i);
   const b=document.createElement("button");b.type="button";b.className="cx";b.hidden=!i.value;b.setAttribute("aria-label","Effacer la recherche");b.textContent="✕";w.appendChild(b);
