@@ -207,6 +207,37 @@ input[type=checkbox]{width:auto;padding:0}
 .grid.list .tile .cov{width:56px;height:82px;flex:none}
 .grid.list .tile .gen b{font-size:.58rem}.grid.list .tile .gen i{display:none}
 .ri{min-width:0}.ri b{display:block;word-break:break-word}.ri span{display:block;color:var(--mute);font-size:.85rem}.ri small{color:var(--mute);font-size:.75rem}
+/* écran de démarrage : logo qui danse dans un anneau qui tourne, barre de progression du chargement des livres */
+#boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .5s ease,visibility .5s}
+#boot.out{opacity:0;visibility:hidden;pointer-events:none}
+.bt-mark{position:relative;width:250px;height:250px;display:grid;place-items:center}
+.bt-halo,.bt-ring{position:absolute;border-radius:50%}
+.bt-halo{inset:18px;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 20%,transparent),transparent 68%);animation:btpulse 2.4s ease-in-out infinite}
+.bt-ring{inset:20px;border:2px solid transparent;border-top-color:var(--acc);border-right-color:color-mix(in srgb,var(--acc) 35%,transparent);animation:btspin 1.2s linear infinite}
+.bt-logo{position:relative;margin:0;font-size:2.3rem;letter-spacing:.14em;padding-left:.14em;display:flex}
+.bt-logo b{display:inline-block;font-weight:inherit;animation:btwave 1.4s ease-in-out infinite;animation-delay:calc(var(--i)*.12s)}
+.bt-logo .k{color:var(--acc)}
+.bt-bar{width:min(240px,62vw);height:5px;border-radius:5px;background:var(--line);overflow:hidden}
+.bt-bar i{display:block;height:100%;width:6%;border-radius:5px;background:var(--acc2);transition:width .45s ease;position:relative;overflow:hidden}
+.bt-bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-100%);animation:btsheen 1.1s linear infinite}
+.bt-txt{font-size:.85rem;color:var(--mute);min-height:1.3em;margin-top:4px;text-align:center;padding:0 20px}
+@keyframes btwave{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-9px)}}
+@keyframes btpulse{0%,100%{transform:scale(.88);opacity:.65}50%{transform:scale(1.08);opacity:1}}
+@keyframes btspin{to{transform:rotate(360deg)}}
+@keyframes btsheen{to{transform:translateX(100%)}}
+/* rapport de mise à jour */
+#rep{width:min(560px,94vw);max-height:86dvh;overflow:auto;padding:18px 16px 20px}
+#rep h2{margin:0 0 2px;font-size:20px}
+.rp-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.rp-kpi div{background:var(--bg2,rgba(127,127,127,.12));border-radius:12px;padding:10px 6px;text-align:center}
+.rp-kpi b{display:block;font-size:22px;line-height:1.1}
+.rp-kpi span{font-size:11px;opacity:.7}
+#rep details{border-top:1px solid rgba(127,127,127,.25);padding:8px 0}
+#rep summary{font-weight:600;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+#rep summary i{font-style:normal;opacity:.6;font-weight:500}
+#rep ul{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+#rep li{padding:5px 0;border-bottom:1px dashed rgba(127,127,127,.2)}
+#rep li small{display:block;opacity:.65;font-size:12px}
 /* Réglages : une même structure partout — section repliable > groupes (titre, explication, boutons, statut) */
 .set.col{display:block}
 #acc:not(:empty){margin-bottom:12px}
@@ -228,6 +259,12 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 </style>
 </head>
 <body>
+<div id="boot" role="status" aria-live="polite">
+  <div class="bt-mark"><div class="bt-halo"></div><div class="bt-ring"></div>
+    <h1 class="bt-logo" aria-label="Booky"><b style="--i:0">B</b><b style="--i:1">O</b><b style="--i:2">O</b><b class="k" style="--i:3">K</b><b style="--i:4">Y</b></h1></div>
+  <div class="bt-bar"><i id="bt_fill"></i></div>
+  <div class="bt-txt" id="bt_txt">Ouverture…</div>
+</div>
 <div class="wrap">
 <header>
   <h1>BOO<span>K</span>Y</h1>
@@ -261,7 +298,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
     <div class="grp">
       <div class="gt">Tout en un</div>
       <div class="mu">Complète tous tes livres d’un coup : synopsis et couvertures manquants, couvertures nettement plus grandes, photos d’albums et séries BD. Rien n’est supprimé, et tes couvertures ajoutées à la main sont conservées.</div>
-      <div class="acts"><button class="btn sm" id="up_all" type="button">Tout mettre à jour</button><button class="btn ghost sm" id="up_x" type="button" hidden>Arrêter</button></div>
+      <div class="acts"><button class="btn sm" id="up_all" type="button">Tout mettre à jour</button><button class="btn ghost sm" id="up_x" type="button" hidden>Arrêter</button><button class="btn ghost sm" id="up_r" type="button" hidden>Dernier rapport</button></div>
       <div id="up_s" class="mu st"></div>
     </div>
     <div class="grp">
@@ -389,6 +426,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 <label class="lb">Trier par</label><select id="x_s"><option value="title">Titre</option><option value="author">Auteur</option><option value="recent">Plus récents</option><option value="rating">Mieux notés</option><option value="series">Par saga / série</option></select>
 <div class="foot"><button class="btn ghost" id="x_reset">Réinitialiser</button><button class="btn" id="x_ok">Appliquer</button></div></dialog>
 <dialog id="serd"><div class="serbar"><button class="serback" id="serx" type="button" aria-label="Retour"><svg width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 3 11l8 9"/></svg></button><b id="sert"></b></div><div id="serc"></div></dialog>
+<dialog id="rep"><button class="xbtn" id="repx" type="button" aria-label="Fermer">✕</button><div id="repc"></div></dialog>
 <dialog id="totd"><h2 style="margin:0 0 4px">Nombre de tomes par série</h2><div class="mu">Remplis ce que tu connais, laisse vide le reste.</div><div id="totl"></div><div class="mu" id="totst" style="margin-top:8px"></div><div class="foot" style="flex-wrap:wrap"><button class="btn ghost" id="totsc" type="button" style="width:100%;justify-content:center">Chercher sur Scrinis</button><button class="btn ghost" id="totx" type="button">Annuler</button><button class="btn" id="toto" type="button">Enregistrer</button></div></dialog>
 <dialog id="det"><button class="xbtn" id="detx" type="button" aria-label="Fermer">✕</button><div id="detc"></div></dialog>
 
@@ -444,6 +482,10 @@ document.documentElement.style.touchAction="manipulation"})();
 const COLORS=["#d9534f","#e8a33d","#2f7d6d","#3b6fb6","#8a5ba8","#6b5444"];
 const ST={alire:"À lire",encours:"En cours",lu:"Lu"};
 const $=s=>document.querySelector(s);
+/* écran de démarrage : on ne montre la bibliothèque qu'une fois les livres là (plus de « bibliothèque vide » pendant 2-3 s) */
+const bootT=setTimeout(()=>bootDone(),12000); /* filet de sécurité : jamais bloqué plus de 12 s */
+function bootProg(f,t){const i=document.getElementById("bt_fill");if(i)i.style.width=Math.max(6,Math.min(100,Math.round(f*100)))+"%";if(t!=null){const x=document.getElementById("bt_txt");if(x)x.textContent=t}}
+function bootDone(){clearTimeout(bootT);const b=document.getElementById("boot");if(!b||b.classList.contains("out"))return;bootProg(1,"C’est prêt");setTimeout(()=>{b.classList.add("out");setTimeout(()=>b.remove(),700)},220)}
 const deb=(f,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SUPABASE_URL=(window.BOOKY_CONFIG||{}).url||"VOTRE-PROJET",SUPABASE_KEY=(window.BOOKY_CONFIG||{}).key||"";
@@ -480,24 +522,38 @@ syncTheme();try{matchMedia("(prefers-color-scheme:dark)").addEventListener("chan
 let lastLoad=0,loadSeq=0,cacheT=0;
 /* copie locale pour un démarrage instantané : écrite en différé et allégée (synopsis tronqués) pour ne pas figer l’écran ni saturer le stockage */
 function saveCache(){if(demo||!uid)return;clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem("booky-c-"+uid,JSON.stringify({all:[...mine,...fam].map(r=>r.synopsis&&r.synopsis.length>400?{...r,synopsis:r.synopsis.slice(0,400)}:r),names,me}))}catch(_){}},800)}
-async function fetchBooks(){let all=[],from=0;for(;;){const r=await sb.from("books").select("*").order("created_at",{ascending:false}).order("id").range(from,from+999);if(r.error)return{error:r.error};all=all.concat(r.data);if(r.data.length<1000)break;from+=1000}return{data:all}}
+/* lit tous les livres par pages de 500 ; onP(lus,total) alimente la barre de progression */
+async function fetchBooks(onP){
+  const PG=500,q=()=>sb.from("books").select("*",{count:"exact"}).order("created_at",{ascending:false}).order("id");
+  const first=await q().range(0,PG-1);if(first.error)return{error:first.error};
+  let all=first.data||[];if(onP)onP(all.length,typeof first.count==="number"?first.count:all.length);
+  if(all.length<PG)return{data:all};
+  if(typeof first.count==="number"){ /* total connu : les autres pages partent en parallèle */
+    let done=all.length;const n=Math.ceil(first.count/PG);
+    const rest=await Promise.all(Array.from({length:Math.max(0,n-1)},(_,k)=>(async()=>{const r=await q().range((k+1)*PG,(k+2)*PG-1);if(!r.error&&onP){done+=r.data.length;onP(done,first.count)}return r})()));
+    for(const r of rest){if(r.error)return{error:r.error};all=all.concat(r.data)}
+    return{data:all}}
+  for(let from=PG;;from+=PG){const r=await q().range(from,from+PG-1);if(r.error)return{error:r.error};all=all.concat(r.data);if(onP)onP(all.length,all.length+PG);if(r.data.length<PG)break}
+  return{data:all}}
 async function load(){
   lastLoad=Date.now();const y0=scrollY,seq=++loadSeq;
-  let b,p;try{[b,p]=await Promise.all([fetchBooks(),sb.from("profiles").select("id,name,can_share,is_admin")])}catch(_){b={error:1}}
+  const nf=n=>n.toLocaleString("fr-FR");bootProg(.12,"Chargement de ta bibliothèque…");
+  let b,p;try{[b,p]=await Promise.all([fetchBooks((d,t)=>bootProg(.15+.75*(t?d/t:0),"Chargement des livres… "+nf(d)+(t>d?" / "+nf(t):""))),sb.from("profiles").select("id,name,can_share,is_admin")])}catch(_){b={error:1}}
   if(seq!==loadSeq)return; /* un chargement plus récent a pris le relais */
-  if(b.error){if(!mine.length&&!fam.length)$("#msg").innerHTML='<div class="msg">Impossible de charger les livres. Vérifie ta connexion.</div>';return}
+  if(b.error){if(!mine.length&&!fam.length)$("#msg").innerHTML='<div class="msg">Impossible de charger les livres. Vérifie ta connexion.</div>';bootDone();return}
+  bootProg(.94,"Préparation de ta bibliothèque…");
   (p.data||[]).forEach(r=>names[r.id]=r.name||"Quelqu’un");
   const mp=(p.data||[]).find(r=>r.id===uid);me={can:!!(mp&&(mp.can_share||mp.is_admin)),admin:!!(mp&&mp.is_admin)};if(demo)me={can:true,admin:false};
   const all=b.data.map(r=>{const t=+r.tome;if(t>=1000){const q=t%1000000;r.integ=Math.floor(t/1000000);r.tome_fin=q%1000;r.tome=Math.floor(q/1000)}return{...r,by:r.owner,borrowedBy:r.borrowed_by,at:Date.parse(r.created_at)}});
   mine=all.filter(r=>!r.shared);fam=all.filter(r=>r.shared);
-  $("#msg").innerHTML="";render();restoreScroll(y0);saveCache();
+  $("#msg").innerHTML="";render();restoreScroll(y0);saveCache();bootDone();
 }
 async function start(session){
   $("#auth").hidden=!!session;
-  if(!session){db=false;uid=null;mine=[];fam=[];me={can:false,admin:false};try{Object.keys(localStorage).filter(k=>k.startsWith("booky-c-")).forEach(k=>localStorage.removeItem(k))}catch(_){}render();return}
+  if(!session){db=false;uid=null;mine=[];fam=[];me={can:false,admin:false};try{Object.keys(localStorage).filter(k=>k.startsWith("booky-c-")).forEach(k=>localStorage.removeItem(k))}catch(_){}render();bootDone();return}
   const already=db&&uid===session.user.id&&(mine.length||fam.length);
   uid=session.user.id;db=true;
-  if(!demo&&!already)try{const c=JSON.parse(localStorage.getItem("booky-c-"+uid)||"null");if(c&&c.all){Object.assign(names,c.names||{});me=c.me||me;mine=c.all.filter(r=>!r.shared);fam=c.all.filter(r=>r.shared);render()}}catch(_){}
+  if(!demo&&!already)try{const c=JSON.parse(localStorage.getItem("booky-c-"+uid)||"null");if(c&&c.all){Object.assign(names,c.names||{});me=c.me||me;mine=c.all.filter(r=>!r.shared);fam=c.all.filter(r=>r.shared);render();if(c.all.length)bootDone()}}catch(_){} /* copie locale non vide : on affiche tout de suite, la mise à jour se fait derrière */
   await load();if(restoreY){const y=restoreY;restoreY=0;if(tab==="set"&&typeof loadAdmin==="function")try{loadAdmin()}catch(_){}setTimeout(()=>restoreScroll(y),50);setTimeout(()=>restoreScroll(y),600)}$("#s_n").value=names[uid]||(demo?"Moi":"");if(!demo)$("#acc").textContent=session.user.email||"";
 }
 async function auth(up){
@@ -550,7 +606,7 @@ function init(){
   $("#s_ex").onclick=()=>{const d=mine.concat(fam.filter(b=>b.by===uid)).map(({id,by,borrowedBy,at,owner,borrowed_by,created_at,...r})=>r);const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],{type:"application/json"}));a.download="booky-mes-livres.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
   $("#s_del").onclick=async()=>{if(demo)return msg(NA);if(!confirm("Supprimer définitivement ton compte et tous tes livres (y compris ceux partagés) ?"))return;try{await ok(sb.rpc("delete_my_account"));await sb.auth.signOut()}catch(e){msg("Suppression impossible.")}};
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&uid&&Date.now()-lastLoad>60000)load()});
-  if(!window.supabase||SUPABASE_URL.includes("VOTRE")||!SUPABASE_KEY){$("#auth").hidden=false;return}
+  if(!window.supabase||SUPABASE_URL.includes("VOTRE")||!SUPABASE_KEY){$("#auth").hidden=false;bootDone();return}
   sb=realSb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   sb.rpc("signups_open").then(r=>{if(r.data===false){$("#a_up").hidden=true;$("#a_n").hidden=true;$("#a_m").textContent="Les inscriptions sont fermées."}});
   /* au retour dans l'appli, Supabase renvoie un évènement de connexion : si on est déjà connecté on ne relance rien (sinon la liste repart en haut) */
@@ -724,23 +780,24 @@ $("#totsc").onclick=async()=>{
 };
 /* Réglages : mise à jour de toutes les séries BD (reprend là où elle s'est arrêtée) */
 let allRun=false;
+let scrRep=null;
 $("#scr_all").onclick=async()=>{
   if(allRun){allRun=false;return}
   const all=[...mine,...fam].filter(b=>b.series&&b.cat==="bd"),keys=new Map();
   all.forEach(b=>{const k=norm(b.series);if(!keys.has(k))keys.set(k,[])});all.forEach(b=>keys.get(norm(b.series)).push(b));
   const todo=[...keys].filter(([k])=>!(scrInfo[k]&&scrInfo[k].cv&&Date.now()-scrInfo[k].t<6048e5));
   if(!todo.length){$("#scr_p").textContent="Toutes les séries BD sont déjà à jour ("+keys.size+").";return}
-  allRun=true;$("#scr_all").textContent="Arrêter";let ok=0,ch=0,bad=0,i=0,why="";
+  allRun=true;$("#scr_all").textContent="Arrêter";let ok=0,ch=0,bad=0,i=0,why="";const SR={ok:0,chg:[],miss:[]};scrRep=null;
   for(const [k,bs] of todo){
     if(!allRun)break;
     $("#scr_p").textContent="Scrinis : "+(++i)+" / "+todo.length+" · "+ok+" trouvée(s), "+ch+" total(s) mis à jour";
     const e0=netErr;let f=null;try{f=await scrFind(bs[0].series,isbnOfSeries(bs))}catch(_){}
     if(!f&&netErr>e0){if(++bad>=3){why=" Limite atteinte : relance plus tard, ça reprendra où ça s'est arrêté.";break}i--;todo.push([k,bs]);await new Promise(r=>setTimeout(r,Math.max(4000,scrWait*1000)));continue}
     bad=0;
-    if(f){ok++;scrSave(k,f);const mn=Math.max(1,...bs.flatMap(tomesOf));if(f.total>=mn&&f.total!==serTotal(k,bs)){await setStot(k,f.total);ch++}}
+    if(f){ok++;scrSave(k,f);const mn=Math.max(1,...bs.flatMap(tomesOf));const old=serTotal(k,bs);if(f.total>=mn&&f.total!==old){await setStot(k,f.total);ch++;SR.chg.push([bs[0].series,(old?old+" → ":"")+f.total+" tomes"])}}else SR.miss.push(bs[0].series)
     await new Promise(r=>setTimeout(r,scrOK?2500:4500));
   }
-  allRun=false;$("#scr_all").textContent="Mettre à jour toutes les BD";$("#scr_p").textContent=ok+" série(s) trouvée(s), "+ch+" total(s) mis à jour."+why;render();
+  allRun=false;SR.ok=ok;scrRep=SR;$("#scr_all").textContent="Mettre à jour toutes les BD";$("#scr_p").textContent=ok+" série(s) trouvée(s), "+ch+" total(s) mis à jour."+why;render();
 };
 /* Réglages : clé Scrinis + test */
 $("#scr_k").value=scrKey();
@@ -1046,7 +1103,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.56 · 12/12/2026";
+const APP_VERSION="v4.58 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1646,6 +1703,24 @@ async function enrichBook(b,bulk){
 let upRun=false,upDone={};try{upDone=JSON.parse(localStorage.getItem("booky-allup")||"{}")}catch(_){}
 const upSave=()=>{try{localStorage.setItem("booky-allup",JSON.stringify(upDone))}catch(_){}};
 $("#up_x").onclick=()=>{upRun=false};
+/* rapport : ce qui a bougé, ce qui n'a pas bougé et pourquoi */
+const REPK="booky-rep";
+function showRep(r){
+  if(!r)return;const li=a=>a.map(e=>"<li>"+esc(e[0])+(e[1]?"<small>"+esc(e[1])+"</small>":"")+"</li>").join("");
+  const sec=(t,a,o)=>a.length?"<details"+(o?" open":"")+"><summary>"+t+"<i>"+a.length+"</i></summary><ul>"+li(a)+"</ul></details>":"";
+  const sr=r.ser||null,d=new Date(r.t);
+  $("#repc").innerHTML="<h2>Rapport de mise à jour</h2><div class='mu'>"+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+" · "+esc(r.n)+" livre(s) vérifié(s)"+(r.note?" · "+esc(r.note):"")+"</div>"
+   +"<div class='rp-kpi'><div><b>"+r.ok.length+"</b><span>modifié(s)</span></div><div><b>"+r.same.length+"</b><span>inchangé(s)</span></div><div><b>"+(r.err.length+(r.left||0))+"</b><span>non traité(s)</span></div></div>"
+   +"<div class='mu' style='margin-bottom:6px'>"+r.syn+" synopsis · "+r.cov+" couverture(s) · "+r.pic+" lot(s) de photos"+"</div>"
+   +sec("✅ Modifiés",r.ok,true)
+   +(sr?sec("📚 Séries BD : totaux mis à jour",sr.chg,true)+sec("📚 Séries BD : non trouvées",sr.miss.map(x=>[x,""]),false)+(sr.chg.length||sr.miss.length?"":"<div class='mu'>Séries BD : "+sr.ok+" trouvée(s), aucun total à changer.</div>"):"")
+   +sec("➖ Inchangés (avec la raison)",r.same,!r.ok.length)
+   +sec("⚠️ Erreurs d’enregistrement",r.err,true)
+   +(r.left?"<div class='mu' style='margin-top:8px'>"+r.left+" livre(s) pas encore vérifié(s) : relance, ça reprendra là où ça s’est arrêté.</div>":"");
+  if(!$("#rep").open)$("#rep").showModal();$("#rep").scrollTop=0}
+$("#repx").onclick=()=>$("#rep").close();
+$("#up_r").onclick=()=>{try{showRep(JSON.parse(localStorage.getItem(REPK)))}catch(_){}};
+try{if(localStorage.getItem(REPK))$("#up_r").hidden=false}catch(_){}
 $("#up_all").onclick=async()=>{
   const st=$("#up_s");if(demo){st.textContent="Indisponible en mode aperçu.";return}
   if(upRun||cvRun||enRun||allRun){st.textContent="Une autre mise à jour est déjà en cours.";return}
@@ -1654,14 +1729,14 @@ $("#up_all").onclick=async()=>{
   if(!L.length){if(!confirm("Tous tes livres ont été vérifiés ces 30 derniers jours. Tout revérifier ?"))return;upDone={};L.push(...mineAll)}
   if(!confirm("Mettre à jour "+L.length+" livre(s) ?\n\n• on complète les synopsis et couvertures qui manquent\n• on remplace seulement un synopsis non français ou une couverture nettement plus petite (l’ancienne reste dans « Photos et pages »)\n• tes couvertures ajoutées à la main sont conservées\n• ça peut durer longtemps : garde la page ouverte, tu peux arrêter et reprendre plus tard"))return;
   upRun=true;$("#up_x").hidden=false;$("#up_all").disabled=true;
-  const tot={syn:0,cov:0,pic:0,same:0,err:0};let done=0,idx=0,bad=0,why="";
+  const tot={syn:0,cov:0,pic:0,same:0,err:0};let done=0,idx=0,bad=0,why="";const R={t:Date.now(),n:0,ok:[],same:[],err:[],syn:0,cov:0,pic:0,left:0},T=b=>String(b.title||"Sans titre").slice(0,70)+(b.author?" — "+String(b.author).slice(0,40):"");
   const worker=async()=>{while(upRun){const b=L[idx++];if(!b)return;
     const e0=netErr;let r=null;try{r=await enrichBook(b,true)}catch(_){}
     if(!r||(!r.found&&netErr>e0)){if(++bad>=6){why=" Les sources ne répondent plus (limite de requêtes) : relance plus tard, ça reprendra là où ça s’est arrêté.";upRun=false;return}await new Promise(k=>setTimeout(k,2500));continue}
     bad=0;
     if(Object.keys(r.patch).length){
-      try{await sbw(d=>sb.from("books").update(d).eq("id",b.id),r.patch);Object.assign(b,r.patch);r.did.forEach(x=>{if(/^synopsis/.test(x))tot.syn++;else if(/^couverture/.test(x))tot.cov++;else tot.pic++})}catch(_){tot.err++}
-    }else tot.same++;
+      try{await sbw(d=>sb.from("books").update(d).eq("id",b.id),r.patch);Object.assign(b,r.patch);if(r.patch.isbn&&!r.did.includes("ISBN"))r.did.push("ISBN");r.did.forEach(x=>{if(/^synopsis/.test(x)){tot.syn++;R.syn++}else if(/^couverture/.test(x)){tot.cov++;R.cov++}else if(/^photos/.test(x)){tot.pic++;R.pic++}});R.ok.push([T(b),r.did.join(", ")])}catch(_){tot.err++;R.err.push([T(b),"la modification n’a pas pu être enregistrée"])}
+    }else{tot.same++;R.same.push([T(b),r.why.length?r.why.join(" · "):"déjà complet"])}
     upDone[b.id]=Date.now();done++;
     st.textContent="Mise à jour : "+done+" / "+L.length+" · "+tot.syn+" synopsis, "+tot.cov+" couverture(s) (ne quitte pas la page)";
     if(done%20===0)upSave();
@@ -1670,9 +1745,10 @@ $("#up_all").onclick=async()=>{
   await Promise.all([worker(),worker()]);
   upSave();const stopped=!upRun&&idx<L.length;upRun=false;$("#up_x").hidden=true;$("#up_all").disabled=false;
   st.textContent=done+" livre(s) vérifié(s) : "+tot.syn+" synopsis ajouté(s)/remplacé(s), "+tot.cov+" couverture(s) ajoutée(s)/remplacée(s), "+tot.pic+" avec nouvelles photos, "+tot.same+" déjà complet(s)"+(tot.err?", "+tot.err+" erreur(s)":"")+"."+(stopped&&!why?" Arrêté : relance pour continuer.":"")+why;
-  try{await load()}catch(_){}
+  R.n=done;R.left=Math.max(0,L.length-done);R.note=stopped?"arrêté":(why?"interrompu":"");try{await load()}catch(_){}
   /* séries BD : totaux, état, éditeur (nécessite la clé Scrinis) */
-  if(!stopped&&!why&&scrKey()&&[...mine,...fam].some(b=>b.series&&b.cat==="bd")){st.textContent+=" Mise à jour des séries BD…";try{await $("#scr_all").onclick()}catch(_){}st.textContent=st.textContent.replace(" Mise à jour des séries BD…"," Séries BD : "+$("#scr_p").textContent)}
+  if(!stopped&&!why&&scrKey()&&[...mine,...fam].some(b=>b.series&&b.cat==="bd")){st.textContent+=" Mise à jour des séries BD…";try{await $("#scr_all").onclick()}catch(_){}st.textContent=st.textContent.replace(" Mise à jour des séries BD…"," Séries BD : "+$("#scr_p").textContent);if(scrRep)R.ser=scrRep}
+  try{localStorage.setItem(REPK,JSON.stringify(R))}catch(_){}$("#up_r").hidden=false;showRep(R)
 };
 const isbn10=i=>{if(!/^978\d{10}$/.test(i))return"";const d=i.slice(3,12);let s=0;for(let k=0;k<9;k++)s+=(10-k)*+d[k];const c=(11-s%11)%11;return d+(c===10?"X":String(c))};
 async function fetchCover(b){
