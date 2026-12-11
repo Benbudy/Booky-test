@@ -207,6 +207,20 @@ input[type=checkbox]{width:auto;padding:0}
 .grid.list .tile .cov{width:56px;height:82px;flex:none}
 .grid.list .tile .gen b{font-size:.58rem}.grid.list .tile .gen i{display:none}
 .ri{min-width:0}.ri b{display:block;word-break:break-word}.ri span{display:block;color:var(--mute);font-size:.85rem}.ri small{color:var(--mute);font-size:.75rem}
+/* Réglages : une même structure partout — section repliable > groupes (titre, explication, boutons, statut) */
+.set.col{display:block}
+#acc:not(:empty){margin-bottom:12px}
+#stats{margin-top:12px}
+.grp+.grp{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.gt{font-weight:700;font-size:.95rem;margin-bottom:3px}
+.grp>.mu{margin:0 0 8px}
+.grp .acts{margin-top:8px}.grp .acts:first-child{margin-top:0}
+.grp .row,.grp select{margin-top:6px}.grp .lb+.row{margin-top:0}
+.grp .st{margin-top:8px;font-size:.82rem}.grp .st:empty{display:none}
+.chk{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.85rem}
+.btn.danger{color:var(--acc)}
+#scr_o{width:100%;margin-top:6px;font-size:.7rem}
+.appfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px;padding:12px 2px 4px;border-top:1px solid var(--line)}
 button,.tile,.srt{-webkit-tap-highlight-color:transparent}
 dialog{overscroll-behavior:contain}
 button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
@@ -238,48 +252,113 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 
 <div id="v-set" hidden>
   <h2>Réglages</h2>
-  <div id="stats"></div>
-  <div class="set"><span>Apparence</span>
-    <select id="theme"><option value="">Automatique</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+
+  <details class="acc"><summary>Statistiques</summary><div id="stats"></div></details>
+
+  <!-- 1. Mes livres : tout ce qui sert à compléter la bibliothèque -->
+  <details class="acc" open><summary>Mise à jour des livres</summary>
+  <div class="set col">
+    <div class="grp">
+      <div class="gt">Tout en un</div>
+      <div class="mu">Complète tous tes livres d’un coup : synopsis et couvertures manquants, couvertures nettement plus grandes, photos d’albums et séries BD. Rien n’est supprimé, et tes couvertures ajoutées à la main sont conservées.</div>
+      <div class="acts"><button class="btn sm" id="up_all" type="button">Tout mettre à jour</button><button class="btn ghost sm" id="up_x" type="button" hidden>Arrêter</button></div>
+      <div id="up_s" class="mu st"></div>
+    </div>
+    <div class="grp">
+      <div class="gt">Couvertures</div>
+      <div class="mu">Chercher : trouve les couvertures des livres qui n’en ont pas (ISBN, puis titre). Améliorer : remplace les petites couvertures trouvées automatiquement par une version plus grande. Enregistrer : copie dans ton Supabase les images ajoutées à la main (photo, collage, lien).</div>
+      <div class="acts"><button class="btn sm" id="cv_b" type="button">Chercher les manquantes</button><button class="btn sm" id="cv_u" type="button">Améliorer la qualité</button><button class="btn sm" id="cv_k" type="button">Enregistrer les ajoutées / modifiées</button><button class="btn ghost sm" id="cv_x" type="button" hidden>Arrêter</button></div>
+      <div class="acts"><button class="btn ghost sm" id="cv_d" type="button">Diagnostic des sans-couverture</button><button class="btn ghost sm danger" id="cv_r" type="button">Effacer les couvertures enregistrées</button></div>
+      <div id="cv_s" class="mu st"></div><div id="cv_l" class="mu st"></div>
+    </div>
+    <div class="grp">
+      <div class="gt">Synopsis</div>
+      <div class="mu">Cherche un synopsis en français (Scrinis pour les BD, Google Books, Open Library, Wikipédia) pour les livres qui n’en ont pas.</div>
+      <div class="acts"><button class="btn sm" id="en_b" type="button">Chercher les manquants</button><button class="btn ghost sm danger" id="en_c" type="button">Retirer les synopsis non français</button><button class="btn ghost sm" id="en_x" type="button" hidden>Arrêter</button></div>
+      <div id="en_s" class="mu st"></div>
+    </div>
+    <div class="grp">
+      <div class="gt">Séries</div>
+      <div class="mu">Ranger : repère les titres du type « Astérix T5 - … » et renseigne la série et le tome. Mettre à jour les BD : nombre de tomes, état, éditeur et collection (clé Scrinis requise, voir « Sources de données »).</div>
+      <div class="acts"><button class="btn sm" id="se_b" type="button">Ranger en séries d’après les titres</button><button class="btn sm" id="scr_all" type="button">Mettre à jour toutes les BD</button></div>
+      <div id="se_s" class="mu st"></div><div id="scr_p" class="mu st"></div>
+    </div>
   </div>
-  <h2>Mise à jour des livres</h2><div class="set" style="display:block"><div class="mu">Complète tous tes livres d’un coup : synopsis et couvertures manquants, couvertures nettement plus grandes, photos d’albums et totaux des séries BD. Rien n’est supprimé, et les couvertures que tu as ajoutées toi-même sont conservées.</div><div class="acts" style="margin-top:10px"><button class="btn" id="up_all" type="button">Tout mettre à jour</button><button class="btn ghost" id="up_x" type="button" hidden>Arrêter</button></div><div id="up_s" class="mu" style="margin-top:8px"></div></div>
+  </details>
+
+  <!-- 2. Échanges de fichiers -->
   <details class="acc"><summary>Importer / exporter</summary>
-  <div class="set" style="display:block">
-    <label class="lb" style="margin-top:0">Importer un fichier CSV (livres ou BD)</label>
-    <select id="im_w"><option value="me">Dans mes livres (privé)</option><option value="fam">Dans la bibliothèque familiale</option></select>
-    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.85rem"><input type="checkbox" id="im_e">Chercher couvertures et synopsis pendant l’import (lent)</label>
-    <div class="acts" style="margin-top:8px"><button class="btn sm" id="im_b" type="button">Choisir un fichier CSV</button><button class="btn ghost sm" id="im_m" type="button">Télécharger un modèle</button></div>
-    <input type="file" id="im_f" accept=".csv,text/csv,text/plain" hidden>
-    <div id="im_s" class="mu" style="margin-top:6px"></div>
-    <label class="lb" style="margin-top:16px">Sagas et séries</label>
-    <div class="acts"><button class="btn ghost sm" id="se_b" type="button">Ranger en séries d’après les titres</button></div>
-    <div id="se_s" class="mu" style="margin-top:6px">Repère les titres du type « Astérix T5 - … » et renseigne la série et le tome.</div>
-    <label class="lb" style="margin-top:16px">Couvertures</label>
-    <div class="acts"><button class="btn sm" id="cv_b" type="button">Chercher les couvertures manquantes</button><button class="btn sm" id="cv_k" type="button">Enregistrer les couvertures ajoutées / modifiées</button><button class="btn sm" id="cv_u" type="button">Améliorer la qualité des couvertures</button><button class="btn ghost sm" id="cv_x" type="button" hidden>Arrêter</button><button class="btn ghost sm" id="cv_r" type="button">Effacer les couvertures enregistrées</button><button class="btn ghost sm" id="cv_d" type="button">Diagnostic des sans-couverture</button></div><div id="cv_l" class="mu" style="margin-top:8px;font-size:.82rem"></div>
-    <div id="cv_s" class="mu" style="margin-top:6px"><b>Chercher les couvertures manquantes</b> : trouve les couvertures des livres qui n’en ont pas (par ISBN, puis par titre). <b>Enregistrer les couvertures ajoutées / modifiées</b> : copie dans ton Supabase les images ajoutées à la main, par photo, collage ou lien, sans rien chercher ni remplacer. <b>Améliorer la qualité des couvertures</b> : remplace les couvertures trouvées automatiquement en petit format par une version plus grande, quand il en existe une.</div>
-    <label class="lb" style="margin-top:16px">Synopsis manquants</label>
-    <div class="acts"><button class="btn ghost sm" id="en_b" type="button">Chercher les synopsis</button><button class="btn ghost sm" id="en_c" type="button">Retirer les synopsis non français</button><button class="btn ghost sm" id="en_x" type="button" hidden>Arrêter</button></div>
-    <div id="en_s" class="mu" style="margin-top:6px">Cherche un synopsis en français (Google Books, Open Library, Wikipédia) pour les livres qui n’en ont pas.</div>
-    <label class="lb" style="margin-top:16px">Exporter en CSV</label>
-    <div class="row"><select id="ex_w"><option value="me">Mes livres privés</option><option value="fam">Bibliothèque familiale</option><option value="all">Tout</option></select><button class="btn ghost sm" id="ex_b" type="button" style="flex:none">Exporter</button></div>
+  <div class="set col">
+    <div class="grp">
+      <div class="gt">Importer un fichier CSV</div>
+      <div class="mu">Livres ou BD, d’après un fichier CSV (un modèle est téléchargeable).</div>
+      <select id="im_w"><option value="me">Dans mes livres (privé)</option><option value="fam">Dans la bibliothèque familiale</option></select>
+      <label class="chk"><input type="checkbox" id="im_e">Chercher couvertures et synopsis pendant l’import (lent)</label>
+      <div class="acts"><button class="btn sm" id="im_b" type="button">Choisir un fichier CSV</button><button class="btn ghost sm" id="im_m" type="button">Télécharger un modèle</button></div>
+      <input type="file" id="im_f" accept=".csv,text/csv,text/plain" hidden>
+      <div id="im_s" class="mu st"></div>
+    </div>
+    <div class="grp">
+      <div class="gt">Exporter</div>
+      <div class="mu">En CSV (lisible dans Excel), ou en sauvegarde complète JSON de tes livres.</div>
+      <div class="row"><select id="ex_w"><option value="me">Mes livres privés</option><option value="fam">Bibliothèque familiale</option><option value="all">Tout</option></select><button class="btn sm" id="ex_b" type="button" style="flex:none">Exporter en CSV</button></div>
+      <div class="acts"><button class="btn ghost sm" id="s_ex" type="button">Sauvegarde complète (JSON)</button></div>
+    </div>
   </div>
   </details>
+
+  <!-- 3. Clés et sources en ligne -->
+  <details class="acc"><summary>Sources de données</summary>
+  <div class="set col">
+    <div class="grp">
+      <div class="gt">Scrinis (BD)</div>
+      <div class="mu">Source du nombre de tomes, de l’état, de l’éditeur, de la collection et des synopsis des BD. La clé reste sur cet appareil (elle n’est pas dans le site).</div>
+      <label class="lb">Clé API Scrinis</label>
+      <div class="row"><input id="scr_k" type="password" autocomplete="off" placeholder="oc_read_…"><button class="btn sm" id="scr_s" type="button" style="flex:none">Enregistrer</button></div>
+      <div class="acts"><button class="btn ghost sm" id="scr_t" type="button">Tester Scrinis</button></div>
+      <div id="scr_m" class="mu st"></div><textarea id="scr_o" rows="14" readonly hidden></textarea>
+    </div>
+    <div class="grp">
+      <div class="gt">Google Books</div>
+      <div class="mu">Facultatif. Sans clé, Google limite les recherches : au-delà, un scan peut ne rien renvoyer. Avec ta propre clé gratuite (console Google Cloud, « Books API »), la limite disparaît pratiquement. La clé reste sur cet appareil.</div>
+      <label class="lb">Clé Google Books</label>
+      <div class="row"><input id="gb_k" type="password" autocomplete="off" placeholder="AIza…"><button class="btn sm" id="gb_s" type="button" style="flex:none">Enregistrer</button></div>
+      <div id="gb_m" class="mu st"></div>
+    </div>
+  </div>
+  </details>
+
+  <!-- 4. Préférences personnelles -->
+  <details class="acc"><summary>Apparence</summary>
+  <div class="set col">
+    <div class="grp">
+      <label class="lb" for="theme" style="margin-top:0">Thème</label>
+      <select id="theme"><option value="">Automatique</option><option value="light">Clair</option><option value="dark">Sombre</option></select>
+    </div>
+  </div>
+  </details>
+
   <details class="acc"><summary>Compte</summary>
-  <div class="set" style="display:block"><div id="acc" style="color:var(--mute);font-size:.85rem"></div>
-  <label class="lb">Prénom affiché</label><div class="row"><input id="s_n" maxlength="40"><button class="btn sm" id="s_nb" style="flex:none">Enregistrer</button></div>
-  <label class="lb">Nouveau mot de passe</label><div class="row"><input id="s_p" type="password" autocomplete="new-password" placeholder="6 caractères min."><button class="btn sm" id="s_pb" style="flex:none">Changer</button></div>
-  <div class="acts" style="margin-top:14px"><button class="btn ghost sm" id="s_ex">Exporter mes livres</button><button class="btn ghost sm" id="out">Se déconnecter</button><button class="btn ghost sm" id="s_del" style="color:var(--acc)">Supprimer mon compte</button></div>
-  <div id="s_m" style="font-size:.8rem;color:var(--mute);margin-top:8px"></div></div>
+  <div class="set col">
+    <div id="acc" class="mu"></div>
+    <div class="grp">
+      <label class="lb" style="margin-top:0">Prénom affiché</label>
+      <div class="row"><input id="s_n" maxlength="40"><button class="btn sm" id="s_nb" type="button" style="flex:none">Enregistrer</button></div>
+    </div>
+    <div class="grp">
+      <label class="lb" style="margin-top:0">Nouveau mot de passe</label>
+      <div class="row"><input id="s_p" type="password" autocomplete="new-password" placeholder="6 caractères min."><button class="btn sm" id="s_pb" type="button" style="flex:none">Changer</button></div>
+    </div>
+    <div class="grp">
+      <div class="acts"><button class="btn ghost sm" id="out" type="button">Se déconnecter</button><button class="btn ghost sm danger" id="s_del" type="button">Supprimer mon compte</button></div>
+      <div id="s_m" class="mu st"></div>
+    </div>
+  </div>
   </details>
-  <details class="acc"><summary>Scrinis</summary>
-  <div class="set" style="display:block"><div class="mu">Source du nombre de tomes, de l’état, de l’éditeur et de la collection des séries. La clé reste sur cet appareil (elle n’est pas dans le site).</div>
-  <label class="lb">Clé API Scrinis</label><div class="row"><input id="scr_k" type="password" autocomplete="off" placeholder="oc_read_…"><button class="btn sm" id="scr_s" type="button" style="flex:none">Enregistrer</button></div>
-  <div class="acts" style="margin-top:10px"><button class="btn sm" id="scr_all" type="button">Mettre à jour toutes les BD</button></div><div id="scr_p" class="mu" style="margin-top:6px"></div>
-  <div class="acts" style="margin-top:10px"><button class="btn ghost sm" id="scr_t" type="button">Tester Scrinis</button></div>
-  <div id="scr_m" class="mu" style="margin-top:6px"></div><textarea id="scr_o" rows="14" readonly hidden style="width:100%;margin-top:6px;font-size:.7rem"></textarea></div>
-  </details>
-<h2>Mise à jour</h2><div class="set"><span id="appver" class="mu"></span><button class="btn ghost sm" id="reloadapp" type="button">↻ Actualiser</button></div>
-<div id="v-adm" hidden><h2>Administration</h2><div id="adm"></div></div>
+
+  <details class="acc" id="v-adm" hidden><summary>Administration</summary><div id="adm"></div></details>
+
+  <div class="appfoot"><span id="appver" class="mu"></span><button class="btn ghost sm" id="reloadapp" type="button">↻ Actualiser</button></div>
 </div>
 <div id="msg"></div>
 </div>
@@ -560,6 +639,7 @@ async function saveStot(){if(!serCur)return;await setStot(serCur.key,Math.max(0,
 /* ===== Scrinis : total des tomes, état, éditeur, collection (https://scrin.is/fr/api) ===== */
 const SCR="https://scrin.is/api/v1";
 const scrKey=()=>{try{return localStorage.getItem("booky-scrkey")||""}catch(_){return""}};
+const gKey=()=>{try{return localStorage.getItem("booky-gkey")||""}catch(_){return""}};
 let scrLast="",scrOK=false,scrWait=0;
 async function scrGet(path){
   const k=scrKey(),hs=k?[{"X-API-Key":k},{Authorization:"Bearer "+k},null]:[null];let r=null,tag="";
@@ -664,6 +744,8 @@ $("#scr_all").onclick=async()=>{
 };
 /* Réglages : clé Scrinis + test */
 $("#scr_k").value=scrKey();
+$("#gb_k").value=gKey();
+$("#gb_s").onclick=()=>{try{localStorage.setItem("booky-gkey",$("#gb_k").value.trim())}catch(_){}$("#gb_m").textContent="Clé enregistrée sur cet appareil."};
 $("#scr_s").onclick=()=>{try{localStorage.setItem("booky-scrkey",$("#scr_k").value.trim())}catch(_){}$("#scr_m").textContent="Clé enregistrée sur cet appareil."};
 $("#scr_t").onclick=async()=>{
   const o=$("#scr_o");o.hidden=false;o.value="Test en cours…";let out="";
@@ -848,7 +930,8 @@ function splitSeries(t){t=String(t||"").trim();
   const m=t.match(/^(.+?)(?:\s+|\s*[,:–-]\s*)(?:tome|t\.?|vol(?:ume)?\.?|n[°o]\.?|#)\s*0*(\d{1,3})\b\s*(?:[-–:,.]\s*)?(.*)$/i);
   if(!m)return null;const ser=m[1].replace(/[\s,:–-]+$/,"").trim();if(ser.length<2)return null;
   const rest=m[3].trim();return{series:ser,tome:parseInt(m[2],10),title:ser+" T"+parseInt(m[2],10)+(rest?" - "+rest:"")}}
-async function gbooks(q,n){const j=await jget("https://www.googleapis.com/books/v1/volumes?maxResults="+(n||6)+"&q="+q);return((j&&j.items)||[]).map(i=>gmap(i.volumeInfo||{}))}
+/* si Google ne répond pas (limite, coupure), on réessaie une fois avant de renoncer */
+async function gbooks(q,n){const k=gKey(),u="https://www.googleapis.com/books/v1/volumes?maxResults="+(n||6)+"&q="+q+(k?"&key="+encodeURIComponent(k):"");let j=await jget(u);if(!j){await new Promise(r=>setTimeout(r,900));j=await jget(u)}return((j&&j.items)||[]).map(i=>gmap(i.volumeInfo||{}))}
 async function gbook(q,want){let a=await gbooks(q,6);if(want)a=a.filter(x=>simT(x.title,want)||simT(x.title,albumOf(want)));if(!a.length)return null;const r={...a[0]};if(!r.synopsis){const s=a.find(x=>x.synopsis&&simT(x.title,r.title));if(s)r.synopsis=s.synopsis}return r}
 const descOf=d=>!d?"":typeof d==="string"?d:d.value||"";
 async function olIsbn(isbn){
@@ -861,6 +944,27 @@ async function olData(isbn){
   const j=await jget("https://openlibrary.org/api/books?bibkeys=ISBN:"+isbn+"&format=json&jscmd=data"),v=j&&j["ISBN:"+isbn];if(!v)return null;
   return{title:v.title||"",author:(v.authors||[]).map(x=>x.name).join(", "),publisher:(v.publishers||[]).map(x=>x.name).join(" "),subjects:(v.subjects||[]).map(x=>x.name).join(" "),year:parseInt(String(v.publish_date||"").match(/\d{4}/))||0,pages:v.number_of_pages||0}
 }
+/* ===== Titre / auteur à partir de l'ISBN quand Google Books ne connaît pas le livre =====
+   1) catalogue de la BnF (très complet pour les livres français)  2) recherche Open Library.
+   Si le navigateur refuse la requête directe (CORS), on passe par un relais public : seul l'ISBN y transite. */
+async function tget(u,ms){try{const r=await fetch(u,{signal:window.AbortSignal&&AbortSignal.timeout?AbortSignal.timeout(ms||9000):undefined});if(!r.ok)return"";return await r.text()}catch(_){return""}}
+async function viaCors(u){let t=await tget(u);if(t)return t;for(const p of["https://api.allorigins.win/raw?url=","https://corsproxy.io/?url="]){t=await tget(p+enc(u));if(t)return t}return""}
+const xmlTag=(x,t)=>{const o=[],re=new RegExp("<dc:"+t+"[^>]*>([\\s\\S]*?)</dc:"+t+">","g");let m;while((m=re.exec(x)))o.push(m[1].replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;|&#39;/g,"'").trim());return o};
+async function bnfIsbn(isbn){
+  const x=await viaCors("https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&maximumRecords=1&query="+enc('bib.isbn adj "'+isbn+'"'));
+  if(!x||!/<dc:title/.test(x))return null;
+  const ti=(xmlTag(x,"title")[0]||"").replace(/\[[^\]]*\]/g," ").split(" / ")[0].replace(/\s+/g," ").replace(/\s*[:;,.]\s*$/,"").trim();
+  /* « Follett, Ken (1949-....). Auteur du texte » -> « Ken Follett » ; on écarte traducteurs et préfaciers */
+  const au=[...new Set(xmlTag(x,"creator").filter(c=>!/traduct|pr[ée]fac|postfac|[ée]diteur scientifique|adaptat/i.test(c)).map(c=>{c=c.replace(/\([^)]*\)/g,"").replace(/\.\s.*$/,"").trim();const m=c.match(/^([^,]+),\s*(.+)$/);return m?m[2].trim()+" "+m[1].trim():c}).filter(Boolean))].slice(0,3).join(", ");
+  const pub=(xmlTag(x,"publisher")[0]||"").replace(/^.*?:\s*/,"").replace(/,\s*\d{4}.*$/,"");
+  return ti?{title:ti,author:au,publisher:pub,year:parseInt(xmlTag(x,"date")[0])||0}:null}
+async function olSearchIsbn(isbn){const j=await jget("https://openlibrary.org/search.json?limit=1&fields=title,author_name,first_publish_year,publisher&q=isbn:"+isbn),d=j&&j.docs&&j.docs[0];
+  return d&&d.title?{title:d.title,author:(d.author_name||[]).slice(0,3).join(", "),publisher:(d.publisher||[])[0]||"",year:d.first_publish_year||0}:null}
+const metaCache=new Map();
+async function isbnMeta(isbn){if(metaCache.has(isbn))return metaCache.get(isbn);
+  const a=(await Promise.all([bnfIsbn(isbn).catch(()=>null),olSearchIsbn(isbn).catch(()=>null)])).filter(Boolean),pick=k=>(a.find(x=>x[k])||{})[k]||"";
+  const m=a.length?{title:pick("title"),author:pick("author"),publisher:a.map(x=>x.publisher).filter(Boolean).join(" "),year:pick("year")||0}:null;
+  if(m)metaCache.set(isbn,m);return m}
 async function olSyn(title,author){
   const j=await jget("https://openlibrary.org/search.json?limit=3&fields=key,title&title="+enc(title)+(author?"&author="+enc(author):""));
   for(const x of (j&&j.docs)||[]){if(!simT(x.title,title))continue;const w=await jget("https://openlibrary.org"+x.key+".json"),s=strip(descOf(w&&w.description));if(s)return s}
@@ -881,8 +985,12 @@ async function findInfo({isbn,title,author,light}){
   let g=null,o=null,od=null;
   if(isbn&&light){g=await gbook("isbn:"+isbn);if(!(g&&g.img&&g.synopsis))[o,od]=await Promise.all([olIsbn(isbn),olData(isbn)])}
   else if(isbn)[g,o,od]=await Promise.all([gbook("isbn:"+isbn),olIsbn(isbn),olData(isbn)]);
-  if(!g&&(title||(od&&od.title)))g=await gbook("intitle:"+enc(title||od.title)+((author||(od&&od.author))?"+inauthor:"+enc(author||od.author):""),title||od.title);
-  const t=(g&&g.title)||(od&&od.title)||title||"",a=(g&&g.author)||(od&&od.author)||author||"";
+  /* scan : Google/Open Library n'ont pas le livre (ou pas son auteur) -> BnF, puis recherche Open Library */
+  let ex=null;
+  if(isbn&&!title&&!(g&&g.title&&g.author)&&!(od&&od.title&&od.author))ex=await isbnMeta(String(isbn).replace(/[^0-9Xx]/g,""));
+  const t0=title||(od&&od.title)||(ex&&ex.title),a0=author||(od&&od.author)||(ex&&ex.author);
+  if(!g&&t0)g=await gbook("intitle:"+enc(t0)+(a0?"+inauthor:"+enc(a0):""),t0);
+  const t=(g&&g.title)||(od&&od.title)||(ex&&ex.title)||title||"",a=(g&&g.author)||(od&&od.author)||(ex&&ex.author)||author||"";
   const fr=x=>x&&!isEn(x)?x:"";
   let syn=fr(g&&g.synopsis)||fr(o&&o.synopsis)||"";
   if(!syn&&t&&!light)syn=await synMore(t,a);
@@ -893,9 +1001,9 @@ async function findInfo({isbn,title,author,light}){
   if(!img&&isbn){for(const u of ["https://covers.openlibrary.org/b/isbn/"+isbn+"-L.jpg?default=false","https://books.google.com/books/content?vid=ISBN"+isbn+"&printsec=frontcover&img=1&zoom=3"]){if(await imgReal(u)){img=u;break}}} /* 3) autres sites */
   if(!img&&t){/* ISBN inconnu des bases : on cherche par titre/auteur (fréquent pour les BD) */
     const l=await gbooks("intitle:"+enc(t)+(a?"+inauthor:"+enc(a):""),6);const x=l.find(x=>x.img&&simT(x.title,t));if(x&&await imgReal(x.img))img=x.img}
-  const meta={publisher:[g&&g.publisher,o&&o.publisher,od&&od.publisher].filter(Boolean).join(" "),year:(g&&g.year)||(o&&o.year)||(od&&od.year)||0,cats:g&&g.cats,subjects:od&&od.subjects,format:o&&o.format,height:(g&&g.height)||(o&&o.height)||0};
+  const meta={publisher:[g&&g.publisher,o&&o.publisher,od&&od.publisher,ex&&ex.publisher].filter(Boolean).join(" "),year:(g&&g.year)||(o&&o.year)||(od&&od.year)||(ex&&ex.year)||0,cats:g&&g.cats,subjects:od&&od.subjects,format:o&&o.format,height:(g&&g.height)||(o&&o.height)||0};
   const sp=splitSeries(t);
-  return{title:sp?sp.title:t,series:sp?sp.series:null,tome:sp?sp.tome:null,author:a,synopsis:syn,img,isbn:(g&&g.isbn)||isbn||"",cat:guessCat(meta),found:!!(g||o||od)};
+  return{title:sp?sp.title:t,series:sp?sp.series:null,tome:sp?sp.tome:null,author:a,synopsis:syn,img,isbn:(g&&g.isbn)||isbn||"",cat:guessCat(meta),found:!!(g||o||od||ex)};
 }
 async function wikiSyn(title,author){
   const j=await jget("https://fr.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=4&gsrsearch="+enc(title+(author?" "+author:""))+"&prop=extracts&exintro=1&explaintext=1&exchars=1200&redirects=1");
@@ -930,13 +1038,15 @@ async function lookup(isbn){
   if(r.synopsis&&!$("#f_y").value)$("#f_y").value=r.synopsis;
   if(r.img&&!curImg){curImg=r.img;showPv()}
   if(!$("#f_se").value||!$("#f_st").value)try{const sv=await scrGet("/volumes/lookup?isbn="+isbn);if(sv){
+    const tt=g(sv,"title","volume.title");if(tt&&typeof tt==="string"&&!$("#f_t").value){const sp=splitSeries(tt);$("#f_t").value=(sp?sp.title:tt).slice(0,120)}
     const sn=g(sv,"series.title","series.name","series_title","work.title","work.name"),tn=parseInt(g(sv,"volume.rank","volume.number","rank","rang","number","tome")),sid=g(sv,"series.id","series_id","work.id","work_id");
     if(sn&&!$("#f_se").value){$("#f_se").value=sn;if(tn&&!$("#f_to").value)$("#f_to").value=tn;fillSt()}
     if(sid&&!$("#f_st").value){const f=scrFiche(await scrGet("/series/"+sid));if(f&&f.total)$("#f_st").value=f.total}}}catch(_){}
-  say(r.title?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+". Vérifie les champs puis enregistre.":"ISBN "+isbn+" introuvable : saisis le titre à la main.");
+  const got=r.title||$("#f_t").value;
+  say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v51 · 11/12/2026";
+const APP_VERSION="v4.56 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1710,7 +1820,7 @@ $("#en_c").onclick=async()=>{
   $("#en_c").disabled=false};
 $("#cv_b").onclick=()=>coverJob("missing");
 $("#cv_k").onclick=()=>coverJob("save");
-/* Améliorer la qualité : les couvertures trouvées automatiquement avant la v51 sont en 300×450. On cherche une version plus grande et on ne remplace que si elle est nettement meilleure. */
+/* Améliorer la qualité : les couvertures trouvées automatiquement avant la v4.56 sont en 300×450. On cherche une version plus grande et on ne remplace que si elle est nettement meilleure. */
 let cvUp=new Set();try{cvUp=new Set(JSON.parse(localStorage.getItem("booky-cvup")||"[]"))}catch(_){}
 const bmH=async u=>{try{const r=await fetch(u);if(!r.ok)return 0;return(await createImageBitmap(await r.blob())).height}catch(_){return 0}};
 $("#cv_u").onclick=async()=>{
