@@ -232,7 +232,6 @@ input[type=checkbox]{width:auto;padding:0}
 .rail::-webkit-scrollbar{display:none}
 .rail .tile{flex:0 0 108px;scroll-snap-align:start}
 .rc{margin-top:6px;font-size:.76rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.85}
-#excats{flex-wrap:wrap;overflow:visible}#excats button{flex:0 0 auto}.cats button[data-x].on{background:var(--acc2);border-color:var(--acc2);color:#fff}
 .rail .gen .cvi{object-fit:cover;object-position:center}
 .srl{margin-top:12px}
 [data-ms]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -872,20 +871,18 @@ function render0(){
       const cur=allb.filter(b=>b.status==="encours").slice(0,12),nxt=seriesStats(allb).filter(x=>x.next).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,12).map(x=>x.next);
       const fav=fam.filter(b=>(b.rating||0)>=4).sort((a,b)=>b.rating-a.rating).slice(0,12),rec=[...fam].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,12);
       const dispo=fam.filter(b=>!b.borrowedBy&&b.status!=="lu").sort(byTitle).slice(0,12);
-      const ideas=ideaPool(allb,expCat),si=serItems(allb,"all"),ml=si.filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
-      const ec=expCat,fc=a=>ec?a.filter(b=>b.cat===ec):a,nm=ml.reduce((t,x)=>t+x.miss.length,0);
+      const ideas=ideaPool(allb,"");
+      const ec="",fc=a=>a;
       const cur2=fc(allb.filter(b=>b.status==="encours")).slice(0,12),nxt2=fc(nxt).slice(0,12),fav2=fc(fav),rec2=fc(rec),dispo2=fc(dispo),reco2=recos.map((r,k)=>({...r,_r:k})).filter(r=>!ec||r.cat===ec);
-      const chip=(c,t)=>`<button type="button" data-c="${c}" class="${expTab==="idees"&&expCat===c?"on":""}">${t}</button>`;
       let body="";
-      if(expTab==="manq"){body=ml.length?`<div class="mu" style="margin:10px 0 2px">Appui long sur un album pour l’ajouter à ta bibliothèque.</div>`+ml.map(x=>{const cv=(scrInfo[x.key]&&scrInfo[x.key].cv)||{};return `<div class="srl" style="margin-top:12px">${serRow(x,`<span class="mu" style="font-size:.78rem">Manque ${rng(x.miss)}</span>`)}</div><div class="rail mrail">${x.miss.map(t=>`<div class="gt" data-ms="${esc(x.key)}" data-mt="${t}">${cover({title:"Tome "+t,author:x.name,color:"#8a7f76",cat:"bd",img:cv[t]?scrImg(cv[t]):""})}<div class="rc">Tome ${t}</div></div>`).join("")}</div>`}).join(""):'<div class="empty">Aucun album manquant. Pour suivre une série BD, renseigne son nombre de tomes dans Réglages.</div>'}
-      else{body=rail("Reprendre ma lecture",cur2,bt)+rail("À lire ensuite",nxt2,bt)
+      {body=rail("Reprendre ma lecture",cur2,bt)+rail("À lire ensuite",nxt2,bt)
         +rail("Idées pour toi",ideas,i=>`<div class="tile" data-i="${i._k}">${cover(i)}<div class="rc">${esc(i.title.split(" : ").pop())}</div></div>`,'<button class="lnk" id="ideamore" type="button">↻ Autres idées</button>')
         +(!ideas.length&&ideaBusy?'<div class="mu" style="margin:14px 0">Recherche d’idées…</div>':"")
         +rail("Recommandé d’après tes lectures",reco2,r=>`<div class="tile" data-r="${r._r}">${cover(r)}<div class="rc">${esc(r.title)}</div></div>`)
         +(!reco2.length&&recoLoading?'<div class="mu" style="margin:14px 0">Recherche de livres que tu n’as pas encore…</div>':"")
         +rail("Coups de cœur de la famille",fav2,bt)+rail("Derniers ajouts",rec2,bt)+rail("Disponibles à emprunter",dispo2,bt)
         +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>')}
-      $("#exp").innerHTML=allb.length?`<div class="cats" id="excats" style="margin-bottom:6px">${chip("","Tout")}${chip("poche","Poche")}${chip("grand","Grand format")}${chip("ancien","Livres anciens")}${chip("bd","BD")}<button type="button" data-x="manq" class="${expTab==="manq"?"on":""}">Manquants${nm?" ("+nm+")":""}</button><button type="button" id="surp">🎲</button></div>`+body:body;
+      $("#exp").innerHTML=allb.length?`<button type="button" class="btn" id="surp" style="width:100%;margin:2px 0 4px">🎲 Surprends-moi</button>`+body:body;
       loadRecos();ideaFetch(allb,ec);
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
@@ -1127,7 +1124,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.62 · 12/12/2026";
+const APP_VERSION="v4.63 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1316,7 +1313,7 @@ async function enrichDemo(){
   await Promise.all(DEMO.map(async r=>{const g=await gbook("intitle:"+encodeURIComponent(r.title)+"+inauthor:"+encodeURIComponent(r.author));if(!g||!demo)return;let img=g.img;if(img&&!(await imgOk(img)))img="";await sb.from("books").update({img,synopsis:g.synopsis,isbn:g.isbn}).eq("id",r.id)}));
   if(demo)load();
 }
-let recos=[],recoKey="",ideaSeed=1,expTab="idees",expCat="",recoLoading=false;
+let recos=[],recoKey="",ideaSeed=1,recoLoading=false;
 const IDEAS=[["BD franco-belges à (re)découvrir","bd",[["Tintin : Le Lotus bleu","Hergé"],["Blake et Mortimer : Le Secret de l’Espadon","Edgar P. Jacobs"],["Gaston : Gare aux gaffes du gars gaffeur","Franquin"],["Spirou et Fantasio : Le Dictateur et le Champignon","Franquin"],["Lucky Luke : Dalton City","Morris & Goscinny"],["Corto Maltese : La Ballade de la mer salée","Hugo Pratt"],["Les Passagers du vent","François Bourgeon"],["Largo Winch","Philippe Francq & Jean Van Hamme"],["XIII","Jean Van Hamme & William Vance"],["Thorgal : La Magicienne trahie","Rosinski & Jean Van Hamme"],["Les Schtroumpfs noirs","Peyo"],["Les Cités obscures","François Schuiten & Benoît Peeters"]]],["Romans graphiques & BD d’auteur","bd",[["Persépolis","Marjane Satrapi"],["Maus","Art Spiegelman"],["L’Arabe du futur","Riad Sattouf"],["Les Cahiers d’Esther","Riad Sattouf"],["Le Chat du rabbin","Joann Sfar"],["Blacksad","Juan Díaz Canales & Juanjo Guarnido"],["Quartier lointain","Jirô Taniguchi"],["Habibi","Craig Thompson"],["Watchmen","Alan Moore & Dave Gibbons"],["V pour Vendetta","Alan Moore & David Lloyd"],["Sandman","Neil Gaiman"],["L’Incal","Alejandro Jodorowsky & Moebius"]]],["Mangas incontournables","bd",[["Akira","Katsuhiro Otomo"],["Dragon Ball","Akira Toriyama"],["One Piece","Eiichiro Oda"],["Naruto","Masashi Kishimoto"],["L’Attaque des Titans","Hajime Isayama"],["Death Note","Tsugumi Ohba & Takeshi Obata"],["Fullmetal Alchemist","Hiromu Arakawa"],["Berserk","Kentaro Miura"],["Monster","Naoki Urasawa"],["20th Century Boys","Naoki Urasawa"],["Vagabond","Takehiko Inoue"],["Nausicaä de la vallée du vent","Hayao Miyazaki"],["Vinland Saga","Makoto Yukimura"]]],["Classiques à lire ou relire","poche",[["Les Misérables","Victor Hugo"],["Le Comte de Monte-Cristo","Alexandre Dumas"],["Madame Bovary","Gustave Flaubert"],["L’Étranger","Albert Camus"],["La Peste","Albert Camus"],["Germinal","Émile Zola"],["Le Rouge et le Noir","Stendhal"],["Bel-Ami","Guy de Maupassant"],["Notre-Dame de Paris","Victor Hugo"],["Le Père Goriot","Honoré de Balzac"],["Le Grand Meaulnes","Alain-Fournier"],["Les Liaisons dangereuses","Choderlos de Laclos"],["Candide","Voltaire"],["Voyage au bout de la nuit","Louis-Ferdinand Céline"]]],["Polars & thrillers","poche",[["Et il n’en resta plus un","Agatha Christie"],["Le Crime de l’Orient-Express","Agatha Christie"],["Arsène Lupin, gentleman-cambrioleur","Maurice Leblanc"],["Le Chien des Baskerville","Arthur Conan Doyle"],["Millénium : Les hommes qui n’aimaient pas les femmes","Stieg Larsson"],["Da Vinci Code","Dan Brown"],["Shutter Island","Dennis Lehane"],["Gone Girl","Gillian Flynn"],["La Vérité sur l’affaire Harry Quebert","Joël Dicker"],["Les Rivières pourpres","Jean-Christophe Grangé"],["Le Silence des agneaux","Thomas Harris"]]],["Science-fiction & fantasy","poche",[["Dune","Frank Herbert"],["Fondation","Isaac Asimov"],["1984","George Orwell"],["Le Meilleur des mondes","Aldous Huxley"],["Fahrenheit 451","Ray Bradbury"],["Les Chroniques martiennes","Ray Bradbury"],["Le Seigneur des anneaux","J.R.R. Tolkien"],["Le Hobbit","J.R.R. Tolkien"],["Harry Potter à l’école des sorciers","J.K. Rowling"],["Le Trône de fer","George R.R. Martin"],["Ubik","Philip K. Dick"],["Le Problème à trois corps","Liu Cixin"],["Hyperion","Dan Simmons"],["La Horde du Contrevent","Alain Damasio"]]],["Jeunesse & lectures en famille","poche",[["Le Petit Prince","Antoine de Saint-Exupéry"],["Le Petit Nicolas","René Goscinny & Jean-Jacques Sempé"],["Matilda","Roald Dahl"],["Charlie et la chocolaterie","Roald Dahl"],["Percy Jackson : Le Voleur de foudre","Rick Riordan"],["Le Monde de Narnia : Le Lion, la Sorcière blanche et l’Armoire magique","C. S. Lewis"],["Alice au pays des merveilles","Lewis Carroll"],["Journal d’un dégonflé","Jeff Kinney"],["Le Magicien d’Oz","L. Frank Baum"]]],["Romans contemporains & prix littéraires","grand",[["L’Anomalie","Hervé Le Tellier"],["La Plus Secrète Mémoire des hommes","Mohamed Mbougar Sarr"],["Chanson douce","Leïla Slimani"],["L’Ordre du jour","Éric Vuillard"],["Au revoir là-haut","Pierre Lemaitre"],["Les Années","Annie Ernaux"],["Boussole","Mathias Énard"],["Sapiens : Une brève histoire de l’humanité","Yuval Noah Harari"]]]];
 const hash=x=>{let h=7;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return h};
 function seeded(a,seed){const r=[...a];let x=seed*9301+49297;for(let i=r.length-1;i>0;i--){x=(x*9301+49297)%233280;const j=Math.floor(x/233280*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
@@ -1519,7 +1516,6 @@ function onTile(e){
     const t=e.target.closest(".tile");if(t){const b=(t.dataset.s==="me"?mine:fam).find(x=>x.id===t.dataset.id);if(b&&b.by===uid){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id);t.classList.toggle("sel",sel.has(b.id));updSel()}}return}
   if(e.target.closest("#surp")){surprise();return}
   {const g=e.target.closest("[data-ms]");if(g){if(Date.now()-LP.t>800)flash("Appui long pour ajouter l’album");return}}
-  {const x=e.target.closest("#excats button");if(x){if(x.dataset.x){expTab=x.dataset.x}else if(x.dataset.c!==undefined){expTab="idees";expCat=expCat===x.dataset.c?"":x.dataset.c}render();return}}
   if(e.target.closest("#ideamore")){ideaSeed++;render();return}
   const sr=e.target.closest(".srt");if(sr){if(sr.dataset.id)openDet(sr.dataset.sc,sr.dataset.id);else openSer(sr.dataset.sn,sr.dataset.sc);return}
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
