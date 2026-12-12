@@ -225,6 +225,16 @@ input[type=checkbox]{width:auto;padding:0}
 @keyframes btpulse{0%,100%{transform:scale(.88);opacity:.65}50%{transform:scale(1.08);opacity:1}}
 @keyframes btspin{to{transform:rotate(360deg)}}
 @keyframes btsheen{to{transform:translateX(100%)}}
+/* Explorer : rangées de couvertures */
+.exhead{display:flex;gap:10px;margin:4px 0 6px}.exhead .btn{flex:1;margin:0}
+.rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:22px 0 8px}.rh h2{margin:0;font-size:1.05rem}
+.lnk{background:none;border:0;color:var(--accent,inherit);font:inherit;font-size:.82rem;opacity:.85;cursor:pointer;padding:4px 0}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px 0 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.rail::-webkit-scrollbar{display:none}
+.rail .tile{flex:0 0 108px;scroll-snap-align:start}
+.rc{margin-top:6px;font-size:.76rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.85}
+#serl{width:min(560px,94vw);max-height:86dvh;overflow:auto;padding:18px 16px 20px}
+#serl .sub{margin:16px 0 8px;font-size:.95rem}
 /* rapport de mise à jour */
 #rep{width:min(560px,94vw);max-height:86dvh;overflow:auto;padding:18px 16px 20px}
 #rep h2{margin:0 0 2px;font-size:20px}
@@ -427,6 +437,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 <div class="foot"><button class="btn ghost" id="x_reset">Réinitialiser</button><button class="btn" id="x_ok">Appliquer</button></div></dialog>
 <dialog id="serd"><div class="serbar"><button class="serback" id="serx" type="button" aria-label="Retour"><svg width="14" height="22" viewBox="0 0 14 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2 3 11l8 9"/></svg></button><b id="sert"></b></div><div id="serc"></div></dialog>
 <dialog id="rep"><button class="xbtn" id="repx" type="button" aria-label="Fermer">✕</button><div id="repc"></div></dialog>
+<dialog id="serl"><button class="xbtn" id="serlx" type="button" aria-label="Fermer">✕</button><div id="serlc"></div></dialog>
 <dialog id="totd"><h2 style="margin:0 0 4px">Nombre de tomes par série</h2><div class="mu">Remplis ce que tu connais, laisse vide le reste.</div><div id="totl"></div><div class="mu" id="totst" style="margin-top:8px"></div><div class="foot" style="flex-wrap:wrap"><button class="btn ghost" id="totsc" type="button" style="width:100%;justify-content:center">Chercher sur Scrinis</button><button class="btn ghost" id="totx" type="button">Annuler</button><button class="btn" id="toto" type="button">Enregistrer</button></div></dialog>
 <dialog id="det"><button class="xbtn" id="detx" type="button" aria-label="Fermer">✕</button><div id="detc"></div></dialog>
 
@@ -850,19 +861,20 @@ function render0(){
       const L=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))].filter(b=>match(b,q)).sort(byTitle);
       $("#exp").innerHTML=`<div id="expres" class="${gcls()}"></div>`;setCards($("#expres"),L,"all","Aucun résultat.");
     }else{
-      const rec=[...fam].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
-      const dispo=fam.filter(b=>!b.borrowedBy&&b.status!=="lu").sort(byTitle).slice(0,6);
-      const sec=(t,a,m)=>`<h2>${t}</h2><div class="${gcls()}">${cards(a,"fam",m)}</div>`;
       const allb=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))];
-      const cur=allb.filter(b=>b.status==="encours").slice(0,6),fav=fam.filter(b=>(b.rating||0)>=4).sort((a,b)=>b.rating-a.rating).slice(0,6);
-      const si=serItems(allb,"all"),st=seriesStats(allb),nxt=st.filter(x=>x.next).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,9).map(x=>x.next),
-        idl=ideaList(allb),idHtml=idl.filter(g=>g.items.length).map(g=>`<h2>${esc(g.name)}</h2><div class="${gcls()}">${g.items.map(i=>`<div class="tile" data-i="${i._k}">${cover(i)}${info(i)}</div>`).join("")}</div>`).join(""),
-        sl=[...si.filter(x=>x.n>=2||(x.cov&&x.cov.cat==="bd")),...allb.filter(b=>b.cat==="bd"&&!b.series).map(b=>soloItem(b,"all"))].sort((a,b)=>(b.miss.length>0)-(a.miss.length>0)||a.name.localeCompare(b.name,"fr")),shown=serAll?sl:sl.slice(0,8),
-        srHtml=sl.length?`<h2>Mes séries</h2><div class="srl">${shown.map(serRow).join("")}</div>`+(sl.length>8?`<button class="btn ghost sm" id="srmore" type="button" style="margin-top:8px">${serAll?"Réduire":"Voir toutes les séries ("+sl.length+")"}</button>`:""):"";
-      const ml=si.filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).sort((a,b)=>a.name.localeCompare(b.name,"fr")),mshown=misAll?ml:ml.slice(0,8),
-        misHtml=ml.length?`<h2>Albums manquants</h2><div class="srl">${mshown.map(x=>serRow(x,`<span class="mu" style="font-size:.78rem">Manque ${rng(x.miss)}</span>`)).join("")}</div>`+(ml.length>8?`<button class="btn ghost sm" id="mismore" type="button" style="margin-top:8px">${misAll?"Réduire":"Voir tous les albums manquants ("+ml.length+" séries)"}</button>`:""):"";
-      $("#exp").innerHTML=(allb.length?'<button class="btn" id="surp">Surprends-moi</button>':"")+(cur.length?sec("Reprendre ma lecture",cur,""):"")+(nxt.length?sec("À lire ensuite",nxt,""):"")+idHtml+'<button class="btn ghost sm" id="ideamore" type="button" style="margin-top:12px">Autres idées</button>'+srHtml+misHtml+(fav.length?sec("Coups de cœur de la famille",fav,""):"")+sec("Derniers ajouts de la famille",rec,"Rien pour l’instant.")+sec("Disponibles à emprunter",dispo,"Aucun livre disponible.")+(recos.length?`<h2>Recommandations pour vous</h2><div class="${gcls()}">${recos.map((r,i)=>`<div class="tile" data-r="${i}">${cover(r)}${info(r)}</div>`).join("")}</div>`:"");
-      loadRecos();
+      const rail=(t,a,mk,extra)=>a.length?`<section class="rl"><div class="rh"><h2>${t}</h2>${extra||""}</div><div class="rail">${a.map(mk).join("")}</div></section>`:"";
+      const bt=b=>`<div class="tile" data-s="${b._s||"fam"}" data-id="${esc(b.id)}">${cover(b)}<div class="rc">${esc(b.title)}</div></div>`;
+      const cur=allb.filter(b=>b.status==="encours").slice(0,12),nxt=seriesStats(allb).filter(x=>x.next).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,12).map(x=>x.next);
+      const fav=fam.filter(b=>(b.rating||0)>=4).sort((a,b)=>b.rating-a.rating).slice(0,12),rec=[...fam].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,12);
+      const dispo=fam.filter(b=>!b.borrowedBy&&b.status!=="lu").sort(byTitle).slice(0,12);
+      const ideas=ideaPool(allb),ns=allb.length?seriesCount(allb):0;
+      $("#exp").innerHTML=(allb.length?`<div class="exhead"><button class="btn" id="surp" type="button">🎲 Surprends-moi</button>${ns?`<button class="btn ghost" id="exser" type="button">Mes séries (${ns})</button>`:""}</div>`:"")
+        +rail("Reprendre ma lecture",cur,bt)+rail("À lire ensuite",nxt,bt)
+        +rail("Idées pour toi",ideas,i=>`<div class="tile" data-i="${i._k}">${cover(i)}<div class="rc">${esc(i.title.split(" : ").pop())}</div></div>`,'<button class="lnk" id="ideamore" type="button">↻ Autres idées</button>')
+        +rail("Recommandé d’après tes lectures",recos.map((r,k)=>({...r,_r:k})),r=>`<div class="tile" data-r="${r._r}">${cover(r)}<div class="rc">${esc(r.title)}</div></div>`)
+        +rail("Coups de cœur de la famille",fav,bt)+rail("Derniers ajouts",rec,bt)+rail("Disponibles à emprunter",dispo,bt)
+        +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>');
+      loadRecos();ideaFetch(allb);
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
   document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
@@ -1103,7 +1115,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.58 · 12/12/2026";
+const APP_VERSION="v4.59 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1296,15 +1308,6 @@ let recos=[],recoKey="",ideaSeed=1,serAll=false,misAll=false;
 const IDEAS=[["BD franco-belges à (re)découvrir","bd",[["Tintin : Le Lotus bleu","Hergé"],["Blake et Mortimer : Le Secret de l’Espadon","Edgar P. Jacobs"],["Gaston : Gare aux gaffes du gars gaffeur","Franquin"],["Spirou et Fantasio : Le Dictateur et le Champignon","Franquin"],["Lucky Luke : Dalton City","Morris & Goscinny"],["Corto Maltese : La Ballade de la mer salée","Hugo Pratt"],["Les Passagers du vent","François Bourgeon"],["Largo Winch","Philippe Francq & Jean Van Hamme"],["XIII","Jean Van Hamme & William Vance"],["Thorgal : La Magicienne trahie","Rosinski & Jean Van Hamme"],["Les Schtroumpfs noirs","Peyo"],["Les Cités obscures","François Schuiten & Benoît Peeters"]]],["Romans graphiques & BD d’auteur","bd",[["Persépolis","Marjane Satrapi"],["Maus","Art Spiegelman"],["L’Arabe du futur","Riad Sattouf"],["Les Cahiers d’Esther","Riad Sattouf"],["Le Chat du rabbin","Joann Sfar"],["Blacksad","Juan Díaz Canales & Juanjo Guarnido"],["Quartier lointain","Jirô Taniguchi"],["Habibi","Craig Thompson"],["Watchmen","Alan Moore & Dave Gibbons"],["V pour Vendetta","Alan Moore & David Lloyd"],["Sandman","Neil Gaiman"],["L’Incal","Alejandro Jodorowsky & Moebius"]]],["Mangas incontournables","bd",[["Akira","Katsuhiro Otomo"],["Dragon Ball","Akira Toriyama"],["One Piece","Eiichiro Oda"],["Naruto","Masashi Kishimoto"],["L’Attaque des Titans","Hajime Isayama"],["Death Note","Tsugumi Ohba & Takeshi Obata"],["Fullmetal Alchemist","Hiromu Arakawa"],["Berserk","Kentaro Miura"],["Monster","Naoki Urasawa"],["20th Century Boys","Naoki Urasawa"],["Vagabond","Takehiko Inoue"],["Nausicaä de la vallée du vent","Hayao Miyazaki"],["Vinland Saga","Makoto Yukimura"]]],["Classiques à lire ou relire","poche",[["Les Misérables","Victor Hugo"],["Le Comte de Monte-Cristo","Alexandre Dumas"],["Madame Bovary","Gustave Flaubert"],["L’Étranger","Albert Camus"],["La Peste","Albert Camus"],["Germinal","Émile Zola"],["Le Rouge et le Noir","Stendhal"],["Bel-Ami","Guy de Maupassant"],["Notre-Dame de Paris","Victor Hugo"],["Le Père Goriot","Honoré de Balzac"],["Le Grand Meaulnes","Alain-Fournier"],["Les Liaisons dangereuses","Choderlos de Laclos"],["Candide","Voltaire"],["Voyage au bout de la nuit","Louis-Ferdinand Céline"]]],["Polars & thrillers","poche",[["Et il n’en resta plus un","Agatha Christie"],["Le Crime de l’Orient-Express","Agatha Christie"],["Arsène Lupin, gentleman-cambrioleur","Maurice Leblanc"],["Le Chien des Baskerville","Arthur Conan Doyle"],["Millénium : Les hommes qui n’aimaient pas les femmes","Stieg Larsson"],["Da Vinci Code","Dan Brown"],["Shutter Island","Dennis Lehane"],["Gone Girl","Gillian Flynn"],["La Vérité sur l’affaire Harry Quebert","Joël Dicker"],["Les Rivières pourpres","Jean-Christophe Grangé"],["Le Silence des agneaux","Thomas Harris"]]],["Science-fiction & fantasy","poche",[["Dune","Frank Herbert"],["Fondation","Isaac Asimov"],["1984","George Orwell"],["Le Meilleur des mondes","Aldous Huxley"],["Fahrenheit 451","Ray Bradbury"],["Les Chroniques martiennes","Ray Bradbury"],["Le Seigneur des anneaux","J.R.R. Tolkien"],["Le Hobbit","J.R.R. Tolkien"],["Harry Potter à l’école des sorciers","J.K. Rowling"],["Le Trône de fer","George R.R. Martin"],["Ubik","Philip K. Dick"],["Le Problème à trois corps","Liu Cixin"],["Hyperion","Dan Simmons"],["La Horde du Contrevent","Alain Damasio"]]],["Jeunesse & lectures en famille","poche",[["Le Petit Prince","Antoine de Saint-Exupéry"],["Le Petit Nicolas","René Goscinny & Jean-Jacques Sempé"],["Matilda","Roald Dahl"],["Charlie et la chocolaterie","Roald Dahl"],["Percy Jackson : Le Voleur de foudre","Rick Riordan"],["Le Monde de Narnia : Le Lion, la Sorcière blanche et l’Armoire magique","C. S. Lewis"],["Alice au pays des merveilles","Lewis Carroll"],["Journal d’un dégonflé","Jeff Kinney"],["Le Magicien d’Oz","L. Frank Baum"]]],["Romans contemporains & prix littéraires","grand",[["L’Anomalie","Hervé Le Tellier"],["La Plus Secrète Mémoire des hommes","Mohamed Mbougar Sarr"],["Chanson douce","Leïla Slimani"],["L’Ordre du jour","Éric Vuillard"],["Au revoir là-haut","Pierre Lemaitre"],["Les Années","Annie Ernaux"],["Boussole","Mathias Énard"],["Sapiens : Une brève histoire de l’humanité","Yuval Noah Harari"]]]];
 const hash=x=>{let h=7;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return h};
 function seeded(a,seed){const r=[...a];let x=seed*9301+49297;for(let i=r.length-1;i>0;i--){x=(x*9301+49297)%233280;const j=Math.floor(x/233280*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
-function ideaList(allb){
-  const owned=allb.map(b=>norm(b.title)+" "+norm(b.series||""));
-  const out=[];
-  IDEAS.forEach(([name,cat,items],gi)=>{
-    const arr=items.map(([t,a],k)=>({title:t,author:a,cat,color:COLORS[hash(t)%COLORS.length],_k:gi+"-"+k})).filter(x=>{const n=norm(x.title.split(" : ")[0]);return !owned.some(o=>o.includes(n))});
-    out.push({name,items:seeded(arr,ideaSeed+gi).slice(0,6)});
-  });
-  return out;
-}
 function seriesStats(allb){
   const g={};
   allb.forEach(b=>{if(!b.series)return;const k=norm(b.series);(g[k]=g[k]||{name:b.series,books:[]}).books.push(b)});
@@ -1326,6 +1329,27 @@ async function loadRecos(){
   res.forEach(j=>(j.items||[]).forEach(it=>{const v=it.volumeInfo||{},k=(v.title||"").toLowerCase();if(!k||!v.imageLinks||seen.has(k)||own.has(k))return;seen.add(k);out.push(gmap(v))}));
   recos=out.slice(0,12);if(recos.length)render();
 }
+/* idées : couvertures cherchées en ligne et mémorisées ; une idée sans couverture n'est pas affichée */
+let ideaCov={},ideaBusy=false;try{ideaCov=JSON.parse(localStorage.getItem("booky-ideacov")||"{}")}catch(_){}
+const ideaSave=()=>{try{localStorage.setItem("booky-ideacov",JSON.stringify(ideaCov))}catch(_){}};
+const ideaFlat=allb=>{const owned=allb.map(b=>norm(b.title)+" "+norm(b.series||"")),o=[];
+  IDEAS.forEach(([name,cat,items],gi)=>items.forEach(([t,a],k)=>{const n=norm(t.split(" : ")[0]);if(owned.some(x=>x.includes(n)))return;o.push({title:t,author:a,cat,color:COLORS[hash(t)%COLORS.length],_k:gi+"-"+k})}));
+  return seeded(o,ideaSeed).slice(0,16)};
+const ideaPool=allb=>ideaFlat(allb).filter(x=>ideaCov[x.title]).map(x=>({...x,img:ideaCov[x.title]})).slice(0,12);
+async function ideaFetch(allb){
+  if(ideaBusy)return;const todo=ideaFlat(allb).filter(x=>!(x.title in ideaCov));if(!todo.length)return;ideaBusy=true;let got=0;
+  try{for(let i=0;i<todo.length;i+=4){await Promise.all(todo.slice(i,i+4).map(async x=>{
+      const e0=netErr;let g=null;try{g=await gbook("intitle:"+encodeURIComponent(x.title.split(" : ").pop())+"+inauthor:"+encodeURIComponent(x.author.split(/[&,]/)[0].trim()))}catch(_){}
+      if(g&&g.img){ideaCov[x.title]=g.img;got++}else if(netErr===e0)ideaCov[x.title]=""}));
+    if(got&&i===0&&tab==="exp"&&!$("#qe").value){ideaSave();render()}}}catch(_){}
+  ideaSave();ideaBusy=false;if(got&&tab==="exp"&&!$("#qe").value)render()}
+const seriesCount=allb=>serItems(allb,"all").filter(x=>x.n>=2||(x.cov&&x.cov.cat==="bd")).length+allb.filter(b=>b.cat==="bd"&&!b.series).length;
+function openSerList(){
+  const allb=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))],si=serItems(allb,"all");
+  const sl=[...si.filter(x=>x.n>=2||(x.cov&&x.cov.cat==="bd")),...allb.filter(b=>b.cat==="bd"&&!b.series).map(b=>soloItem(b,"all"))].sort((a,b)=>(b.miss.length>0)-(a.miss.length>0)||a.name.localeCompare(b.name,"fr"));
+  const ml=si.filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  $("#serlc").innerHTML="<h2 style='margin-top:0'>Mes séries</h2>"+(ml.length?`<h3 class="sub">Albums manquants</h3><div class="srl">${ml.map(x=>serRow(x,`<span class="mu" style="font-size:.78rem">Manque ${rng(x.miss)}</span>`)).join("")}</div>`:"")+`<h3 class="sub">Toutes mes séries</h3><div class="srl">${sl.map(serRow).join("")}</div>`;
+  if(!$("#serl").open)$("#serl").showModal();$("#serl").scrollTop=0}
 function openReco(i){
   const r=recos[i];if(!r)return;curDet=null;
   $("#detc").innerHTML=`<div class="book">${cover(r)}<div class="bd"><h3>${esc(r.title)}</h3><div class="au">${esc(r.author)}</div><div class="acts" style="margin-top:10px"><button class="btn sm" id="ra_me">Ajouter à mes livres</button>${me.can?'<button class="btn sm ghost" id="ra_fam">Ajouter à la famille</button>':""}</div></div></div>`+(r.synopsis?`<p class="syn">${esc(r.synopsis)}</p>`:"");
@@ -1462,6 +1486,7 @@ function onTile(e){
       own.forEach(t=>{if(all)sel.delete(t.dataset.id);else sel.add(t.dataset.id);t.classList.toggle("sel",sel.has(t.dataset.id))});updSel();return}
     const t=e.target.closest(".tile");if(t){const b=(t.dataset.s==="me"?mine:fam).find(x=>x.id===t.dataset.id);if(b&&b.by===uid){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id);t.classList.toggle("sel",sel.has(b.id));updSel()}}return}
   if(e.target.closest("#surp")){surprise();return}
+  if(e.target.closest("#exser")){openSerList();return}
   if(e.target.closest("#ideamore")){ideaSeed++;render();return}
   if(e.target.closest("#srmore")){serAll=!serAll;render();return}
   if(e.target.closest("#mismore")){misAll=!misAll;render();return}
@@ -1469,7 +1494,7 @@ function onTile(e){
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
 function openIdea(k){
   const [g,i]=k.split("-").map(Number),it=IDEAS[g]&&IDEAS[g][2][i];if(!it)return;curDet=null;
-  const r={title:it[0],author:it[1],cat:IDEAS[g][1],color:COLORS[hash(it[0])%COLORS.length]};
+  const r={title:it[0],author:it[1],cat:IDEAS[g][1],color:COLORS[hash(it[0])%COLORS.length],img:ideaCov[it[0]]||""};
   $("#detc").innerHTML=`<div class="book">${cover(r)}<div class="bd"><h3>${esc(r.title)}</h3><div class="au">${esc(r.author)}</div><div class="mu" style="margin-top:6px">${esc(IDEAS[g][0])}</div><div class="acts" style="margin-top:10px"><button class="btn sm" id="ia_me">Ajouter à mes livres</button>${me.can?'<button class="btn sm ghost" id="ia_fam">Ajouter à la famille</button>':""}</div></div></div>`;
   const go=w=>{$("#det").close();openDlg(null,w);$("#f_t").value=r.title.split(" : ")[0];$("#f_a").value=r.author;$("#f_c").value=r.cat;say("Scanne le code-barres ou touche « Chercher » pour compléter.")};
   $("#ia_me").onclick=()=>go("me");const f=$("#ia_fam");if(f)f.onclick=()=>go("fam");
@@ -1477,7 +1502,7 @@ function openIdea(k){
 }
 $("#totbtn").onclick=()=>openTot(!!$("#totbtn").dataset.all);$("#totx").onclick=()=>$("#totd").close();
 $("#toto").onclick=async()=>{const L=[...document.querySelectorAll("#totl .tin")].filter(i=>parseInt(i.value)>0);$("#toto").disabled=true;for(const i of L)await setStot(i.dataset.k,Math.min(999,parseInt(i.value)));$("#toto").disabled=false;$("#totd").close();render()};
-$("#list").onclick=onTile;$("#exp").onclick=onTile;
+$("#list").onclick=onTile;$("#exp").onclick=onTile;$("#serlc").onclick=onTile;$("#serlx").onclick=()=>$("#serl").close();
 $("#serd").onclick=async e=>{
   const ck=e.target.closest(".sr-ck");if(ck){const b=[...mine,...fam].find(x=>x.id===ck.dataset.id);if(!b||b.by!==uid)return;ck.disabled=true;try{await ok(sb.from("books").update({status:b.status==="lu"?"alire":"lu"}).eq("id",b.id));await load()}catch(_){alert("Action impossible pour le moment.");ck.disabled=false}return}
   if(e.target.closest("#stots")){saveStot();return}
