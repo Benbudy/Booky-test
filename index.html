@@ -233,9 +233,9 @@ input[type=checkbox]{width:auto;padding:0}
 .rail .tile{flex:0 0 108px;scroll-snap-align:start}
 .rc{margin-top:6px;font-size:.76rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.85}
 .exbar{display:flex;gap:8px;margin:2px 0 8px}
-.pill{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;white-space:nowrap;padding:11px 10px;border:1px solid var(--line);border-radius:26px;background:var(--card);color:var(--ink);font:inherit;font-family:Georgia,"Times New Roman",serif;font-size:.92rem;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(60,40,20,.06);transition:transform .12s,background .2s}
+.pill{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;position:relative;white-space:nowrap;padding:10px 8px;border:1px solid var(--line);border-radius:26px;background:var(--card);color:var(--ink);font:inherit;font-family:Georgia,"Times New Roman",serif;font-size:.8rem;font-weight:600;cursor:pointer;box-shadow:0 1px 2px rgba(60,40,20,.06);transition:transform .12s,background .2s}
 .pill:active{transform:scale(.97)}
-.pill svg{flex:none;color:var(--acc2)}
+.pill svg{flex:none;width:17px;height:17px;color:var(--acc2)}
 .pill.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}.pill.on svg{color:var(--bg)}
 .pill em{font-style:normal;font-family:inherit;min-width:19px;height:19px;padding:0 6px;border-radius:10px;background:var(--acc);color:#fff;font-size:.7rem;line-height:19px;text-align:center}
 .mqtop{display:flex;justify-content:space-between;align-items:center;margin:8px 0 0}
@@ -894,7 +894,7 @@ function render0(){
         +(!reco2.length&&recoLoading?'<div class="mu" style="margin:14px 0">Recherche de livres que tu n’as pas encore…</div>':"")
         +rail("Coups de cœur de la famille",fav2,bt)+rail("Derniers ajouts",rec2,bt)+rail("Disponibles à emprunter",dispo2,bt)
         +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>')}
-      $("#exp").innerHTML=allb.length?`<div class="exbar"><button type="button" class="pill" id="surp"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Surprends-moi</button><button type="button" id="exm" class="pill${expTab==="manq"?" on":""}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="16" rx="1"/><path d="M16.2 5.6l3.6 1 -3.2 13.2 -3.6-1"/></svg>Albums manquants${nm?`<em>${nm}</em>`:""}</button></div>`+body:body;
+      $("#exp").innerHTML=allb.length?`<div class="exbar"><button type="button" id="exe" class="pill${expTab==="manq"?"":" on"}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Explorer</button><button type="button" id="exm" class="pill${expTab==="manq"?" on":""}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="16" rx="1"/><path d="M16.2 5.6l3.6 1 -3.2 13.2 -3.6-1"/></svg>Manquants${nm?`<em>${nm}</em>`:""}</button><button type="button" class="pill" id="surp"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Surprends-moi</button></div>`+body:body;
       loadRecos();ideaFetch(allb,ec);
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
@@ -1136,7 +1136,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.64 · 12/12/2026";
+const APP_VERSION="v4.65 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1530,7 +1530,7 @@ function onTile(e){
   {const g=e.target.closest("[data-ms]");if(g){if(Date.now()-LP.t>800)flash("Appui long pour ajouter l’album");return}}
   {const t=e.target.closest(".mqt");if(t){const k=t.dataset.tg;expOpen.has(k)?expOpen.delete(k):expOpen.add(k);render();return}}
   if(e.target.closest("#mqall")){const ks=serItems([...mine,...fam],"all").filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).map(x=>x.key);if(ks.every(k=>expOpen.has(k)))expOpen.clear();else ks.forEach(k=>expOpen.add(k));render();return}
-  {const x=e.target.closest("#exm");if(x){expTab=expTab==="manq"?"idees":"manq";render();return}}
+  {const x=e.target.closest("#exm,#exe");if(x){expTab=x.id==="exm"?"manq":"idees";render();window.scrollTo(0,0);return}}
   if(e.target.closest("#ideamore")){ideaSeed++;render();return}
   const sr=e.target.closest(".srt");if(sr){if(sr.dataset.id)openDet(sr.dataset.sc,sr.dataset.id);else openSer(sr.dataset.sn,sr.dataset.sc);return}
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
