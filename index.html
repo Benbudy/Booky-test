@@ -132,7 +132,7 @@ details.acc[open]>summary::after{transform:rotate(180deg)}
 .set{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:calc(env(safe-area-inset-bottom,0px)*.35)}
 nav button{flex:1;background:none;border:0;color:var(--mute);padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:.66rem}
-nav button.on{color:var(--ink)}
+nav button.on{color:var(--acc);font-weight:600}nav button.on svg{stroke:var(--acc)}
 nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .xbtn{position:sticky;top:0;float:right;z-index:5;width:30px;height:30px;margin:-6px -6px 0 8px;border:0;border-radius:50%;background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--mute);font-size:.9rem;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
@@ -232,13 +232,15 @@ input[type=checkbox]{width:auto;padding:0}
 .rail::-webkit-scrollbar{display:none}
 .rail .tile{flex:0 0 108px;scroll-snap-align:start}
 .rc{margin-top:6px;font-size:.76rem;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;opacity:.85}
-.exhead{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 4px}
-.ext{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;padding:9px 2px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit;font-size:.74rem;cursor:pointer}
-.ext span{font-size:1.25rem;line-height:1.2}
-.ext.on{background:var(--acc2);border-color:transparent;color:#fff}
-.ext em{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-style:normal;font-size:.66rem;line-height:18px;text-align:center}
+#excats{flex-wrap:wrap;overflow:visible}#excats button{flex:0 0 auto}.cats button[data-x].on{background:var(--acc2);border-color:var(--acc2);color:#fff}
 .rail .gen .cvi{object-fit:cover;object-position:center}
 .srl{margin-top:12px}
+[data-ms]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.mrail .gt{flex:0 0 84px;scroll-snap-align:start;opacity:.8}
+.mrail .gt .cov{width:100%;height:auto;aspect-ratio:2/3;margin:0;min-height:0;outline:2px dashed var(--line);outline-offset:-2px}
+.mrail .gt .gen{contain:size layout}.mrail .gt .gen b{font-size:.8rem}.mrail .gt .gen i{display:none}
+.gt.lp{transform:scale(.94);transition:transform .45s}
+#flash{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:.84rem;z-index:300;max-width:88vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 /* rapport de mise à jour */
 #rep{width:min(560px,94vw);max-height:86dvh;overflow:auto;padding:18px 16px 20px}
 #rep h2{margin:0 0 2px;font-size:20px}
@@ -683,7 +685,7 @@ function fillSer0(){
   const ints=L.filter(x=>+x.tome_fin>+x.tome&&!(x.integ>0)).sort((a,b)=>a.tome-b.tome).map(x=>x.id);
   const row=r=>{
     if(r.mi)return `<div class="sr-row miss"><div class="sr-ph">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.s])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.s]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Intégrale ${r.mi} · tomes ${r.s} à ${r.e}</b><span class="mu">Manquant</span></div></div>`;
-    if(r.miss)return `<div class="sr-row miss"><div class="sr-ph" style="overflow:hidden">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.miss])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.miss]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
+    if(r.miss)return `<div class="sr-row miss" data-ms="${esc(it.key)}" data-mt="${r.miss}"><div class="sr-ph" style="overflow:hidden">${(scrInfo[it.key]&&scrInfo[it.key].cv&&scrInfo[it.key].cv[r.miss])?`<img src="${esc(scrImg(scrInfo[it.key].cv[r.miss]))}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">`:"?"}</div><div class="sr-m"><b>Tome ${r.miss}</b><span class="mu">Manquant</span></div></div>`;
     const b=r.b,t=tomesOf(b),ii=ints.indexOf(b.id),inum=b.integ>0?b.integ:ii+1,lab=(+b.tome_fin>+b.tome)?"Intégrale "+inum+" · tomes "+t[0]+" à "+t[t.length-1]:t.length>1?"Tomes "+t[0]+" à "+t[t.length-1]:t.length?"Tome "+t[0]:"",own=b.by===uid;
     return `<div class="tile sr-row" data-s="${b._s}" data-id="${esc(b.id)}"><div class="srt-c sr-rc">${cover(b)}</div><div class="sr-m"><b>${esc(albTitle(b,it.name))}</b>${starsOf(+b.rating||0)}${lab?`<span class="mu">${lab}</span>`:""}</div><button class="sr-ck${b.status==="lu"?" on":""}${own?"":" ro"}" type="button" data-id="${esc(b.id)}" aria-label="Lu">${b.status==="lu"?"✓":""}</button></div>`};
   const au=[...new Set(L.flatMap(b=>String(b.author||"").split(/,| & /).map(x=>x.trim()).filter(Boolean)))],syn=(L.find(b=>b.synopsis&&tomesOf(b)[0]===1)||L.find(b=>b.synopsis)||{}).synopsis||"",cat=CATS[(L[0]||{}).cat]||"";
@@ -870,17 +872,21 @@ function render0(){
       const cur=allb.filter(b=>b.status==="encours").slice(0,12),nxt=seriesStats(allb).filter(x=>x.next).sort((a,b)=>a.name.localeCompare(b.name,"fr")).slice(0,12).map(x=>x.next);
       const fav=fam.filter(b=>(b.rating||0)>=4).sort((a,b)=>b.rating-a.rating).slice(0,12),rec=[...fam].sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,12);
       const dispo=fam.filter(b=>!b.borrowedBy&&b.status!=="lu").sort(byTitle).slice(0,12);
-      const ideas=ideaPool(allb),si=serItems(allb,"all"),ml=si.filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
-      const tb=(k,ic,t,n)=>`<button type="button" class="ext${expTab===k?" on":""}" data-x="${k}"><span>${ic}</span>${t}${n?`<em>${n}</em>`:""}</button>`;
+      const ideas=ideaPool(allb,expCat),si=serItems(allb,"all"),ml=si.filter(x=>x.cov&&x.cov.cat==="bd"&&x.miss.length).sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+      const ec=expCat,fc=a=>ec?a.filter(b=>b.cat===ec):a,nm=ml.reduce((t,x)=>t+x.miss.length,0);
+      const cur2=fc(allb.filter(b=>b.status==="encours")).slice(0,12),nxt2=fc(nxt).slice(0,12),fav2=fc(fav),rec2=fc(rec),dispo2=fc(dispo),reco2=recos.map((r,k)=>({...r,_r:k})).filter(r=>!ec||r.cat===ec);
+      const chip=(c,t)=>`<button type="button" data-c="${c}" class="${expTab==="idees"&&expCat===c?"on":""}">${t}</button>`;
       let body="";
-      if(expTab==="lecture"){body=rail("Reprendre ma lecture",cur,bt)+rail("À lire ensuite",nxt,bt)||'<div class="empty">Rien en cours. Passe un livre en « En cours » pour le retrouver ici.</div>'}
-      else if(expTab==="manq"){body=ml.length?`<div class="srl">${ml.map(x=>serRow(x,`<span class="mu" style="font-size:.78rem">Manque ${rng(x.miss)}</span>`)).join("")}</div>`:'<div class="empty">Aucun album manquant. Pour suivre une série BD, renseigne son nombre de tomes dans Réglages.</div>'}
-      else body=rail("Idées pour toi",ideas,i=>`<div class="tile" data-i="${i._k}">${cover(i)}<div class="rc">${esc(i.title.split(" : ").pop())}</div></div>`,'<button class="lnk" id="ideamore" type="button">↻ Autres idées</button>')
-        +rail("Recommandé d’après tes lectures",recos.map((r,k)=>({...r,_r:k})),r=>`<div class="tile" data-r="${r._r}">${cover(r)}<div class="rc">${esc(r.title)}</div></div>`)
-        +rail("Coups de cœur de la famille",fav,bt)+rail("Derniers ajouts",rec,bt)+rail("Disponibles à emprunter",dispo,bt)
-        +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>');
-      $("#exp").innerHTML=(allb.length?`<div class="exhead">${tb("idees","💡","Idées")}${tb("lecture","📖","Lecture",cur.length+nxt.length)}${tb("manq","📚","Manquants",ml.reduce((t,x)=>t+x.miss.length,0))}<button type="button" class="ext" id="surp"><span>🎲</span>Surprise</button></div>`:"")+body;
-      loadRecos();ideaFetch(allb);
+      if(expTab==="manq"){body=ml.length?`<div class="mu" style="margin:10px 0 2px">Appui long sur un album pour l’ajouter à ta bibliothèque.</div>`+ml.map(x=>{const cv=(scrInfo[x.key]&&scrInfo[x.key].cv)||{};return `<div class="srl" style="margin-top:12px">${serRow(x,`<span class="mu" style="font-size:.78rem">Manque ${rng(x.miss)}</span>`)}</div><div class="rail mrail">${x.miss.map(t=>`<div class="gt" data-ms="${esc(x.key)}" data-mt="${t}">${cover({title:"Tome "+t,author:x.name,color:"#8a7f76",cat:"bd",img:cv[t]?scrImg(cv[t]):""})}<div class="rc">Tome ${t}</div></div>`).join("")}</div>`}).join(""):'<div class="empty">Aucun album manquant. Pour suivre une série BD, renseigne son nombre de tomes dans Réglages.</div>'}
+      else{body=rail("Reprendre ma lecture",cur2,bt)+rail("À lire ensuite",nxt2,bt)
+        +rail("Idées pour toi",ideas,i=>`<div class="tile" data-i="${i._k}">${cover(i)}<div class="rc">${esc(i.title.split(" : ").pop())}</div></div>`,'<button class="lnk" id="ideamore" type="button">↻ Autres idées</button>')
+        +(!ideas.length&&ideaBusy?'<div class="mu" style="margin:14px 0">Recherche d’idées…</div>':"")
+        +rail("Recommandé d’après tes lectures",reco2,r=>`<div class="tile" data-r="${r._r}">${cover(r)}<div class="rc">${esc(r.title)}</div></div>`)
+        +(!reco2.length&&recoLoading?'<div class="mu" style="margin:14px 0">Recherche de livres que tu n’as pas encore…</div>':"")
+        +rail("Coups de cœur de la famille",fav2,bt)+rail("Derniers ajouts",rec2,bt)+rail("Disponibles à emprunter",dispo2,bt)
+        +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>')}
+      $("#exp").innerHTML=allb.length?`<div class="cats" id="excats" style="margin-bottom:6px">${chip("","Tout")}${chip("poche","Poche")}${chip("grand","Grand format")}${chip("ancien","Livres anciens")}${chip("bd","BD")}<button type="button" data-x="manq" class="${expTab==="manq"?"on":""}">Manquants${nm?" ("+nm+")":""}</button><button type="button" id="surp">🎲</button></div>`+body:body;
+      loadRecos();ideaFetch(allb,ec);
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
   document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
@@ -1121,7 +1127,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.60 · 12/12/2026";
+const APP_VERSION="v4.62 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1310,7 +1316,7 @@ async function enrichDemo(){
   await Promise.all(DEMO.map(async r=>{const g=await gbook("intitle:"+encodeURIComponent(r.title)+"+inauthor:"+encodeURIComponent(r.author));if(!g||!demo)return;let img=g.img;if(img&&!(await imgOk(img)))img="";await sb.from("books").update({img,synopsis:g.synopsis,isbn:g.isbn}).eq("id",r.id)}));
   if(demo)load();
 }
-let recos=[],recoKey="",ideaSeed=1,expTab="idees";
+let recos=[],recoKey="",ideaSeed=1,expTab="idees",expCat="",recoLoading=false;
 const IDEAS=[["BD franco-belges à (re)découvrir","bd",[["Tintin : Le Lotus bleu","Hergé"],["Blake et Mortimer : Le Secret de l’Espadon","Edgar P. Jacobs"],["Gaston : Gare aux gaffes du gars gaffeur","Franquin"],["Spirou et Fantasio : Le Dictateur et le Champignon","Franquin"],["Lucky Luke : Dalton City","Morris & Goscinny"],["Corto Maltese : La Ballade de la mer salée","Hugo Pratt"],["Les Passagers du vent","François Bourgeon"],["Largo Winch","Philippe Francq & Jean Van Hamme"],["XIII","Jean Van Hamme & William Vance"],["Thorgal : La Magicienne trahie","Rosinski & Jean Van Hamme"],["Les Schtroumpfs noirs","Peyo"],["Les Cités obscures","François Schuiten & Benoît Peeters"]]],["Romans graphiques & BD d’auteur","bd",[["Persépolis","Marjane Satrapi"],["Maus","Art Spiegelman"],["L’Arabe du futur","Riad Sattouf"],["Les Cahiers d’Esther","Riad Sattouf"],["Le Chat du rabbin","Joann Sfar"],["Blacksad","Juan Díaz Canales & Juanjo Guarnido"],["Quartier lointain","Jirô Taniguchi"],["Habibi","Craig Thompson"],["Watchmen","Alan Moore & Dave Gibbons"],["V pour Vendetta","Alan Moore & David Lloyd"],["Sandman","Neil Gaiman"],["L’Incal","Alejandro Jodorowsky & Moebius"]]],["Mangas incontournables","bd",[["Akira","Katsuhiro Otomo"],["Dragon Ball","Akira Toriyama"],["One Piece","Eiichiro Oda"],["Naruto","Masashi Kishimoto"],["L’Attaque des Titans","Hajime Isayama"],["Death Note","Tsugumi Ohba & Takeshi Obata"],["Fullmetal Alchemist","Hiromu Arakawa"],["Berserk","Kentaro Miura"],["Monster","Naoki Urasawa"],["20th Century Boys","Naoki Urasawa"],["Vagabond","Takehiko Inoue"],["Nausicaä de la vallée du vent","Hayao Miyazaki"],["Vinland Saga","Makoto Yukimura"]]],["Classiques à lire ou relire","poche",[["Les Misérables","Victor Hugo"],["Le Comte de Monte-Cristo","Alexandre Dumas"],["Madame Bovary","Gustave Flaubert"],["L’Étranger","Albert Camus"],["La Peste","Albert Camus"],["Germinal","Émile Zola"],["Le Rouge et le Noir","Stendhal"],["Bel-Ami","Guy de Maupassant"],["Notre-Dame de Paris","Victor Hugo"],["Le Père Goriot","Honoré de Balzac"],["Le Grand Meaulnes","Alain-Fournier"],["Les Liaisons dangereuses","Choderlos de Laclos"],["Candide","Voltaire"],["Voyage au bout de la nuit","Louis-Ferdinand Céline"]]],["Polars & thrillers","poche",[["Et il n’en resta plus un","Agatha Christie"],["Le Crime de l’Orient-Express","Agatha Christie"],["Arsène Lupin, gentleman-cambrioleur","Maurice Leblanc"],["Le Chien des Baskerville","Arthur Conan Doyle"],["Millénium : Les hommes qui n’aimaient pas les femmes","Stieg Larsson"],["Da Vinci Code","Dan Brown"],["Shutter Island","Dennis Lehane"],["Gone Girl","Gillian Flynn"],["La Vérité sur l’affaire Harry Quebert","Joël Dicker"],["Les Rivières pourpres","Jean-Christophe Grangé"],["Le Silence des agneaux","Thomas Harris"]]],["Science-fiction & fantasy","poche",[["Dune","Frank Herbert"],["Fondation","Isaac Asimov"],["1984","George Orwell"],["Le Meilleur des mondes","Aldous Huxley"],["Fahrenheit 451","Ray Bradbury"],["Les Chroniques martiennes","Ray Bradbury"],["Le Seigneur des anneaux","J.R.R. Tolkien"],["Le Hobbit","J.R.R. Tolkien"],["Harry Potter à l’école des sorciers","J.K. Rowling"],["Le Trône de fer","George R.R. Martin"],["Ubik","Philip K. Dick"],["Le Problème à trois corps","Liu Cixin"],["Hyperion","Dan Simmons"],["La Horde du Contrevent","Alain Damasio"]]],["Jeunesse & lectures en famille","poche",[["Le Petit Prince","Antoine de Saint-Exupéry"],["Le Petit Nicolas","René Goscinny & Jean-Jacques Sempé"],["Matilda","Roald Dahl"],["Charlie et la chocolaterie","Roald Dahl"],["Percy Jackson : Le Voleur de foudre","Rick Riordan"],["Le Monde de Narnia : Le Lion, la Sorcière blanche et l’Armoire magique","C. S. Lewis"],["Alice au pays des merveilles","Lewis Carroll"],["Journal d’un dégonflé","Jeff Kinney"],["Le Magicien d’Oz","L. Frank Baum"]]],["Romans contemporains & prix littéraires","grand",[["L’Anomalie","Hervé Le Tellier"],["La Plus Secrète Mémoire des hommes","Mohamed Mbougar Sarr"],["Chanson douce","Leïla Slimani"],["L’Ordre du jour","Éric Vuillard"],["Au revoir là-haut","Pierre Lemaitre"],["Les Années","Annie Ernaux"],["Boussole","Mathias Énard"],["Sapiens : Une brève histoire de l’humanité","Yuval Noah Harari"]]]];
 const hash=x=>{let h=7;for(const c of String(x))h=(h*31+c.charCodeAt(0))>>>0;return h};
 function seeded(a,seed){const r=[...a];let x=seed*9301+49297;for(let i=r.length-1;i>0;i--){x=(x*9301+49297)%233280;const j=Math.floor(x/233280*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r}
@@ -1326,29 +1332,56 @@ function seriesStats(allb){
   });
 }
 async function loadRecos(){
-  const all=[...mine,...fam],cnt={};
-  all.forEach(b=>(b.author||"").split(",").forEach(a=>{a=a.trim();if(a)cnt[a]=(cnt[a]||0)+1+(b.rating>=4?2:0)}));
-  const au=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]),key=au.join("|");
-  if(!au.length||key===recoKey)return;recoKey=key;
-  const own=new Set(all.map(b=>(b.title||"").toLowerCase())),seen=new Set(),out=[];
-  const res=await Promise.all(au.map(a=>fetch("https://www.googleapis.com/books/v1/volumes?maxResults=10&q=inauthor:"+encodeURIComponent('"'+a+'"')).then(r=>r.json()).catch(()=>({}))));
-  res.forEach(j=>(j.items||[]).forEach(it=>{const v=it.volumeInfo||{},k=(v.title||"").toLowerCase();if(!k||!v.imageLinks||seen.has(k)||own.has(k))return;seen.add(k);out.push(gmap(v))}));
-  recos=out.slice(0,12);if(recos.length)render();
+  const all=[...mine,...fam],cnt={},cats={};
+  all.forEach(b=>String(b.author||"").split(/,| & /).forEach(a=>{a=a.trim();if(!a)return;cnt[a]=(cnt[a]||0)+1+(b.rating>=4?2:0);const c=cats[a]=cats[a]||{};c[b.cat||"poche"]=(c[b.cat||"poche"]||0)+1}));
+  const au=Object.entries(cnt).sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>x[0]),key=au.join("|");
+  if(!au.length||key===recoKey||recoLoading)return;recoKey=key;
+  try{const c=JSON.parse(localStorage.getItem("booky-recos")||"null");if(c&&c.k===key&&Date.now()-c.t<6048e5&&c.l&&c.l.length){recos=c.l;render();return}}catch(_){}
+  recoLoading=true;
+  const own=all.map(b=>norm(b.title)),isOwn=t=>{const n=norm(t);return !n||own.some(o=>o===n||(n.length>6&&(o.startsWith(n)||n.startsWith(o))))},topCat=a=>Object.entries(cats[a]||{}).sort((x,y)=>y[1]-x[1])[0],seen=new Set();
+  const per=await Promise.all(au.map(async a=>{
+    const out=[],add=(m)=>{const k=norm(m.title);if(!k||seen.has(k)||isOwn(m.title)||!m.img)return;seen.add(k);out.push({...m,cat:(topCat(a)||["poche"])[0],color:COLORS[hash(m.title)%COLORS.length]})};
+    try{(await gbooks("inauthor:"+encodeURIComponent('"'+a+'"')+"&langRestrict=fr",12)).forEach(m=>add(m))}catch(_){}
+    if(out.length<4){try{const j=await jget("https://openlibrary.org/search.json?limit=20&language=fre&fields=title,author_name,cover_i&author="+encodeURIComponent(a));((j&&j.docs)||[]).filter(d=>d.cover_i).forEach(d=>add({title:d.title,author:(d.author_name||[a])[0],img:"https://covers.openlibrary.org/b/id/"+d.cover_i+"-L.jpg"}))}catch(_){}}
+    return out}));
+  const mix=[];for(let i=0;mix.length<16&&per.some(l=>i<l.length);i++)per.forEach(l=>{if(l[i]&&mix.length<16)mix.push(l[i])});
+  recos=mix;recoLoading=false;
+  if(mix.length)try{localStorage.setItem("booky-recos",JSON.stringify({k:key,t:Date.now(),l:mix}))}catch(_){}else recoKey="";
+  if(tab==="exp"&&!$("#qe").value)render();
 }
 /* idées : couvertures cherchées en ligne et mémorisées ; une idée sans couverture n'est pas affichée */
 let ideaCov={},ideaBusy=false;try{ideaCov=JSON.parse(localStorage.getItem("booky-ideacov")||"{}")}catch(_){}
 const ideaSave=()=>{try{localStorage.setItem("booky-ideacov",JSON.stringify(ideaCov))}catch(_){}};
-const ideaFlat=allb=>{const owned=allb.map(b=>norm(b.title)+" "+norm(b.series||"")),o=[];
-  IDEAS.forEach(([name,cat,items],gi)=>items.forEach(([t,a],k)=>{const n=norm(t.split(" : ")[0]);if(owned.some(x=>x.includes(n)))return;o.push({title:t,author:a,cat,color:COLORS[hash(t)%COLORS.length],_k:gi+"-"+k})}));
-  return seeded(o,ideaSeed).slice(0,16)};
-const ideaPool=allb=>ideaFlat(allb).filter(x=>ideaCov[x.title]).map(x=>({...x,img:ideaCov[x.title]})).slice(0,12);
-async function ideaFetch(allb){
-  if(ideaBusy)return;const todo=ideaFlat(allb).filter(x=>!(x.title in ideaCov));if(!todo.length)return;ideaBusy=true;let got=0;
+const ideaFlat=(allb,ec)=>{const owned=allb.map(b=>norm(b.title)+" "+norm(b.series||"")),o=[];
+  IDEAS.forEach(([name,cat,items],gi)=>items.forEach(([t,a],k)=>{if(ec&&cat!==ec)return;const n=norm(t.split(" : ")[0]);if(owned.some(x=>x.includes(n)))return;o.push({title:t,author:a,cat,color:COLORS[hash(t)%COLORS.length],_k:gi+"-"+k})}));
+  return seeded(o,ideaSeed).slice(0,18)};
+/* les idées avec couverture d'abord ; celles sans couverture trouvée suivent (jamais de rangée vide) */
+const ideaPool=(allb,ec)=>{const f=ideaFlat(allb,ec),c=f.filter(x=>ideaCov[x.title]).map(x=>({...x,img:ideaCov[x.title]})),n=f.filter(x=>ideaCov[x.title]==="");return [...c,...n].slice(0,12)};
+const olCover=async(title,author)=>{const j=await jget("https://openlibrary.org/search.json?limit=5&fields=title,cover_i&title="+encodeURIComponent(title)+(author?"&author="+encodeURIComponent(author):"")),d=j&&(j.docs||[]).find(x=>x.cover_i);return d?"https://covers.openlibrary.org/b/id/"+d.cover_i+"-L.jpg":""};
+async function ideaFetch(allb,ec){
+  if(ideaBusy)return;const todo=ideaFlat(allb,ec).filter(x=>!(x.title in ideaCov));if(!todo.length)return;ideaBusy=true;let got=0;
   try{for(let i=0;i<todo.length;i+=4){await Promise.all(todo.slice(i,i+4).map(async x=>{
-      const e0=netErr;let g=null;try{g=await gbook("intitle:"+encodeURIComponent(x.title.split(" : ").pop())+"+inauthor:"+encodeURIComponent(x.author.split(/[&,]/)[0].trim()))}catch(_){}
-      if(g&&g.img){ideaCov[x.title]=g.img;got++}else if(netErr===e0)ideaCov[x.title]=""}));
-    if(got&&i===0&&tab==="exp"&&!$("#qe").value){ideaSave();render()}}}catch(_){}
-  ideaSave();ideaBusy=false;if(got&&tab==="exp"&&!$("#qe").value)render()}
+      const e0=netErr,t=x.title.split(" : ").pop(),au=x.author.split(/[&,]/)[0].trim();let g=null,u="";
+      try{g=await gbook("intitle:"+encodeURIComponent(t)+"+inauthor:"+encodeURIComponent(au))}catch(_){}
+      u=g&&g.img||"";if(!u){try{u=await olCover(t,au)}catch(_){}}
+      if(u){ideaCov[x.title]=u;got++}else ideaCov[x.title]=""}));
+    if(i===0&&tab==="exp"&&!$("#qe").value){ideaSave();render()}}}catch(_){}
+  ideaSave();ideaBusy=false;if(tab==="exp"&&!$("#qe").value)render()}
+const flash=m=>{let f=$("#flash");if(!f){f=document.createElement("div");f.id="flash";document.body.appendChild(f)}f.textContent=m;f.hidden=false;clearTimeout(f._t);f._t=setTimeout(()=>{f.hidden=true},2200)};
+/* ajoute un album manquant : le formulaire s'ouvre prérempli (série, tome, auteur, catégorie, couverture si connue) */
+function addMissing(key,t){
+  const pool=[...mine.map(b=>({...b,_s:"me"})),...fam.map(b=>({...b,_s:"fam"}))].filter(b=>b.series&&norm(b.series)===key);if(!pool.length)return;
+  const b0=pool[0],nf=pool.filter(b=>b._s==="fam").length,w=me.can&&nf>=pool.length-nf?"fam":"me",cv=scrInfo[key]&&scrInfo[key].cv&&scrInfo[key].cv[t];
+  openDlg(null,w);$("#f_t").value=b0.series+" - Tome "+t;$("#f_se").value=b0.series;$("#f_to").value=t;$("#f_a").value=b0.author||"";$("#f_c").value=b0.cat||"bd";
+  if(cv){curImg=scrImg(cv);showPv()}say("Vérifie le titre, ou touche « Chercher » pour compléter, puis enregistre.")}
+const LP={t:0,tm:0,x:0,y:0};
+document.addEventListener("pointerdown",e=>{const g=e.target.closest&&e.target.closest("[data-ms]");if(!g||(e.pointerType==="mouse"&&e.button))return;LP.x=e.clientX;LP.y=e.clientY;clearTimeout(LP.tm);g.classList.add("lp");
+  LP.tm=setTimeout(()=>{LP.t=Date.now();g.classList.remove("lp");if(navigator.vibrate)try{navigator.vibrate(25)}catch(_){}addMissing(g.dataset.ms,+g.dataset.mt)},520)});
+const lpStop=e=>{clearTimeout(LP.tm);document.querySelectorAll(".lp").forEach(x=>x.classList.remove("lp"))};
+document.addEventListener("pointerup",lpStop);document.addEventListener("pointercancel",lpStop);
+document.addEventListener("pointermove",e=>{if(LP.tm&&Math.hypot(e.clientX-LP.x,e.clientY-LP.y)>10)lpStop()});
+document.addEventListener("scroll",lpStop,true);
+document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("[data-ms]"))e.preventDefault()});
 function openReco(i){
   const r=recos[i];if(!r)return;curDet=null;
   $("#detc").innerHTML=`<div class="book">${cover(r)}<div class="bd"><h3>${esc(r.title)}</h3><div class="au">${esc(r.author)}</div><div class="acts" style="margin-top:10px"><button class="btn sm" id="ra_me">Ajouter à mes livres</button>${me.can?'<button class="btn sm ghost" id="ra_fam">Ajouter à la famille</button>':""}</div></div></div>`+(r.synopsis?`<p class="syn">${esc(r.synopsis)}</p>`:"");
@@ -1485,7 +1518,8 @@ function onTile(e){
       own.forEach(t=>{if(all)sel.delete(t.dataset.id);else sel.add(t.dataset.id);t.classList.toggle("sel",sel.has(t.dataset.id))});updSel();return}
     const t=e.target.closest(".tile");if(t){const b=(t.dataset.s==="me"?mine:fam).find(x=>x.id===t.dataset.id);if(b&&b.by===uid){if(sel.has(b.id))sel.delete(b.id);else sel.add(b.id);t.classList.toggle("sel",sel.has(b.id));updSel()}}return}
   if(e.target.closest("#surp")){surprise();return}
-  {const x=e.target.closest(".ext[data-x]");if(x){expTab=x.dataset.x;render();return}}
+  {const g=e.target.closest("[data-ms]");if(g){if(Date.now()-LP.t>800)flash("Appui long pour ajouter l’album");return}}
+  {const x=e.target.closest("#excats button");if(x){if(x.dataset.x){expTab=x.dataset.x}else if(x.dataset.c!==undefined){expTab="idees";expCat=expCat===x.dataset.c?"":x.dataset.c}render();return}}
   if(e.target.closest("#ideamore")){ideaSeed++;render();return}
   const sr=e.target.closest(".srt");if(sr){if(sr.dataset.id)openDet(sr.dataset.sc,sr.dataset.id);else openSer(sr.dataset.sn,sr.dataset.sc);return}
   const t=e.target.closest(".tile");if(t){if(t.dataset.i!=null)openIdea(t.dataset.i);else if(t.dataset.r!=null)openReco(+t.dataset.r);else openDet(t.dataset.s,t.dataset.id)}}
@@ -1993,9 +2027,9 @@ const zGo=d=>{if(zl.length<2)return;zi=(zi+d+zl.length)%zl.length;showZ();const 
 const zSettle=()=>{if(ZS.sc>1){zClamp();zApply(1)}};const zSettleSoon=deb(zSettle,180);
 (()=>{const z=$("#zimg");z.style.touchAction="none";z.style.transformOrigin="center";
 const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
-z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.sw={x:e.touches[0].clientX,y:e.touches[0].clientY};ZS.moved=0}if(e.touches.length===2)ZS.sw=null},{passive:true});
+z.addEventListener("touchstart",e=>{if(e.touches.length===2){ZS.d0=dist(e.touches);ZS.sc0=ZS.sc;ZS.moved=1;const m=mid(e.touches),r=z.getBoundingClientRect();ZS.m0=m;ZS.x0=ZS.x;ZS.y0=ZS.y;ZS.cx=r.left+r.width/2-ZS.x;ZS.cy=r.top+r.height/2-ZS.y}else if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y};ZS.sw={x:e.touches[0].clientX,y:e.touches[0].clientY};ZS.moved=0}if(e.touches.length===2)ZS.sw=null},{passive:true});
 z.addEventListener("touchmove",e=>{e.preventDefault();
-  if(e.touches.length===2){const m=mid(e.touches);zAt(ZS.sc0*dist(e.touches)/ZS.d0,m.x,m.y);ZS.moved=1}
+  if(e.touches.length===2){const m=mid(e.touches),ns=Math.min(8,Math.max(1,ZS.sc0*dist(e.touches)/ZS.d0)),k=ns/ZS.sc0;/* le point de l'image pincé au départ reste sous le milieu des doigts, même quand ils bougent */ZS.x=m.x-ZS.cx-k*(ZS.m0.x-ZS.cx-ZS.x0);ZS.y=m.y-ZS.cy-k*(ZS.m0.y-ZS.cy-ZS.y0);ZS.sc=ns;if(ns===1){ZS.x=ZS.y=0}zApply();ZS.moved=1}
   else if(e.touches.length===1&&ZS.sc<=1.01&&ZS.sw&&zl.length>1){const dx=e.touches[0].clientX-ZS.sw.x;if(Math.abs(dx)>8){ZS.moved=1;ZS.x=dx*.8;zApply()}}
   else if(e.touches.length===1&&ZS.sc>1&&ZS.p){ZS.x=e.touches[0].clientX-ZS.p.x;ZS.y=e.touches[0].clientY-ZS.p.y;zClamp();ZS.moved=1;zApply()}},{passive:false});
 z.addEventListener("touchend",e=>{if(e.touches.length===1){ZS.p={x:e.touches[0].clientX-ZS.x,y:e.touches[0].clientY-ZS.y}}
