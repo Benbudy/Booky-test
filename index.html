@@ -314,7 +314,6 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
 </div>
 
 <div id="v-set" hidden>
-  <h2>Réglages</h2>
 
   <details class="acc"><summary>Statistiques</summary><div id="stats"></div></details>
 
@@ -894,8 +893,10 @@ function render0(){
         +(!reco2.length&&recoLoading?'<div class="mu" style="margin:14px 0">Recherche de livres que tu n’as pas encore…</div>':"")
         +rail("Coups de cœur de la famille",fav2,bt)+rail("Derniers ajouts",rec2,bt)+rail("Disponibles à emprunter",dispo2,bt)
         +(allb.length?"":'<div class="empty">Ajoute quelques livres pour recevoir des idées.</div>')}
+      const sl=[...document.querySelectorAll("#exp .rail")].map(r=>r.scrollLeft);
       $("#exp").innerHTML=allb.length?`<div class="exbar"><button type="button" id="exe" class="pill${expTab==="manq"?"":" on"}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Explorer</button><button type="button" id="exm" class="pill${expTab==="manq"?" on":""}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="16" rx="1"/><path d="M16.2 5.6l3.6 1 -3.2 13.2 -3.6-1"/></svg>Manquants${nm?`<em>${nm}</em>`:""}</button><button type="button" class="pill" id="surp"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Surprends-moi</button></div>`+body:body;
-      loadRecos();ideaFetch(allb,ec);
+      document.querySelectorAll("#exp .rail").forEach((r,i)=>{if(sl[i])r.scrollLeft=sl[i]});
+      clearTimeout(window._kick);if(expTab==="idees")window._kick=setTimeout(()=>{loadRecos();ideaFetch(allb,"")},450);
     }
   }else{renderStats();$("#v-adm").hidden=!me.admin;if(me.admin)renderAdmin()}
   document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
@@ -1136,7 +1137,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.65 · 12/12/2026";
+const APP_VERSION="v4.66 · 12/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1351,7 +1352,7 @@ async function loadRecos(){
   const per=await Promise.all(au.map(async a=>{
     const out=[],add=(m)=>{const k=norm(m.title);if(!k||seen.has(k)||isOwn(m.title)||!m.img)return;seen.add(k);out.push({...m,cat:(topCat(a)||["poche"])[0],color:COLORS[hash(m.title)%COLORS.length]})};
     try{(await gbooks("inauthor:"+encodeURIComponent('"'+a+'"')+"&langRestrict=fr",12)).forEach(m=>add(m))}catch(_){}
-    if(out.length<4){try{const j=await jget("https://openlibrary.org/search.json?limit=20&language=fre&fields=title,author_name,cover_i&author="+encodeURIComponent(a));((j&&j.docs)||[]).filter(d=>d.cover_i).forEach(d=>add({title:d.title,author:(d.author_name||[a])[0],img:"https://covers.openlibrary.org/b/id/"+d.cover_i+"-L.jpg"}))}catch(_){}}
+    if(out.length<4){try{const j=await jget("https://openlibrary.org/search.json?limit=20&language=fre&fields=title,author_name,cover_i&author="+encodeURIComponent(a));((j&&j.docs)||[]).filter(d=>d.cover_i).forEach(d=>add({title:d.title,author:(d.author_name||[a])[0],img:"https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg"}))}catch(_){}}
     return out}));
   const mix=[];for(let i=0;mix.length<16&&per.some(l=>i<l.length);i++)per.forEach(l=>{if(l[i]&&mix.length<16)mix.push(l[i])});
   recos=mix;recoLoading=false;
@@ -1359,19 +1360,19 @@ async function loadRecos(){
   if(tab==="exp"&&!$("#qe").value)render();
 }
 /* idées : couvertures cherchées en ligne et mémorisées ; une idée sans couverture n'est pas affichée */
-let ideaCov={},ideaBusy=false;try{ideaCov=JSON.parse(localStorage.getItem("booky-ideacov")||"{}")}catch(_){}
+let ideaCov={},ideaBusy=false,gDown=0,gMiss=0;try{ideaCov=JSON.parse(localStorage.getItem("booky-ideacov")||"{}")}catch(_){}
 const ideaSave=()=>{try{localStorage.setItem("booky-ideacov",JSON.stringify(ideaCov))}catch(_){}};
 const ideaFlat=(allb,ec)=>{const owned=allb.map(b=>norm(b.title)+" "+norm(b.series||"")),o=[];
   IDEAS.forEach(([name,cat,items],gi)=>items.forEach(([t,a],k)=>{if(ec&&cat!==ec)return;const n=norm(t.split(" : ")[0]);if(owned.some(x=>x.includes(n)))return;o.push({title:t,author:a,cat,color:COLORS[hash(t)%COLORS.length],_k:gi+"-"+k})}));
-  return seeded(o,ideaSeed).slice(0,18)};
+  return seeded(o,ideaSeed).slice(0,14)};
 /* les idées avec couverture d'abord ; celles sans couverture trouvée suivent (jamais de rangée vide) */
 const ideaPool=(allb,ec)=>{const f=ideaFlat(allb,ec),c=f.filter(x=>ideaCov[x.title]).map(x=>({...x,img:ideaCov[x.title]})),n=f.filter(x=>ideaCov[x.title]==="");return [...c,...n].slice(0,12)};
-const olCover=async(title,author)=>{const j=await jget("https://openlibrary.org/search.json?limit=5&fields=title,cover_i&title="+encodeURIComponent(title)+(author?"&author="+encodeURIComponent(author):"")),d=j&&(j.docs||[]).find(x=>x.cover_i);return d?"https://covers.openlibrary.org/b/id/"+d.cover_i+"-L.jpg":""};
+const olCover=async(title,author)=>{const j=await jget("https://openlibrary.org/search.json?limit=5&fields=title,cover_i&title="+encodeURIComponent(title)+(author?"&author="+encodeURIComponent(author):"")),d=j&&(j.docs||[]).find(x=>x.cover_i);return d?"https://covers.openlibrary.org/b/id/"+d.cover_i+"-M.jpg":""};
 async function ideaFetch(allb,ec){
   if(ideaBusy)return;const todo=ideaFlat(allb,ec).filter(x=>!(x.title in ideaCov));if(!todo.length)return;ideaBusy=true;let got=0;
-  try{for(let i=0;i<todo.length;i+=4){await Promise.all(todo.slice(i,i+4).map(async x=>{
+  try{for(let i=0;i<todo.length;i+=5){await Promise.all(todo.slice(i,i+5).map(async x=>{
       const e0=netErr,t=x.title.split(" : ").pop(),au=x.author.split(/[&,]/)[0].trim();let g=null,u="";
-      try{g=await gbook("intitle:"+encodeURIComponent(t)+"+inauthor:"+encodeURIComponent(au))}catch(_){}
+      if(Date.now()-gDown>12e4){try{g=await gbook("intitle:"+encodeURIComponent(t)+"+inauthor:"+encodeURIComponent(au))}catch(_){}if(g&&g.img)gMiss=0;else if(++gMiss>=3){gDown=Date.now();gMiss=0}}
       u=g&&g.img||"";if(!u){try{u=await olCover(t,au)}catch(_){}}
       if(u){ideaCov[x.title]=u;got++}else ideaCov[x.title]=""}));
     if(i===0&&tab==="exp"&&!$("#qe").value){ideaSave();render()}}}catch(_){}
