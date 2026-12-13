@@ -320,7 +320,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
   <details class="acc"><summary>Statistiques</summary><div id="stats"></div></details>
 
   <!-- 1. Mes livres : tout ce qui sert à compléter la bibliothèque -->
-  <details class="acc" open><summary>Mise à jour des livres</summary>
+  <details class="acc"><summary>Mise à jour des livres</summary>
   <div class="set col">
     <div class="grp">
       <div class="gt">Tout en un</div>
@@ -1140,7 +1140,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camIdle=null,camIdleT=0,camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.71 · 13/12/2026";
+const APP_VERSION="v4.72 · 13/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
