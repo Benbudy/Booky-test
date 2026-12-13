@@ -859,7 +859,7 @@ function render0(){
   setV();$("#add").hidden=tab==="set"||(tab==="fam"&&!me.can);$("#idx").hidden=true;$("#vbtn").hidden=tab==="set";$("#list").className=gcls();
   if(tab==="fam"||tab==="me"){
     const q=norm($("#q").value),ct=catSel,src=tab==="me"?mine:fam;
-    const L=src.filter(b=>(!F.st||b.status===F.st)&&(!ct||b.cat===ct)&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
+    const L=src.filter(b=>(!F.st||b.status===F.st)&&(ct?b.cat===ct:(!!q||b.cat!=="bd"))&&(!F.r||(b.rating||0)>=F.r)&&(!F.a||(F.a==="dispo"?!b.borrowedBy:!!b.borrowedBy))&&(!F.b||(F.b==="moi"?b.by===uid:b.by!==uid))&&(!F.cv||!b.img)&&match(b,q)).sort(sorter);
     curL=L;let D=L;
     const rows=(F.s==="series"||(ct==="bd"&&V()==="ser"))&&L.length&&!selMode;let hv=null;
     {const nu=rows?serItems(src,tab).filter(x=>!x.known).length:0;$("#totbtn").textContent="Compléter le nombre de tomes ("+nu+" séries)";$("#totbtn").hidden=!nu}
@@ -1139,8 +1139,8 @@ async function lookup(isbn){
   const got=r.title||$("#f_t").value;
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
-let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.68 · 12/12/2026";
+let camIdle=null,camIdleT=0,camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
+const APP_VERSION="v4.69 · 13/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1155,10 +1155,12 @@ function isbnOk(c){c=String(c||"").replace(/[^0-9Xx]/g,"");
   if(/^\d{9}[\dXx]$/.test(c)){let t=0;for(let i=0;i<9;i++)t+=(10-i)*+c[i];t+=(c[9]==="X"||c[9]==="x")?10:+c[9];return t%11===0}
   return false}
 const isbnTxt=c=>/^\d{13}$/.test(c)&&!/^97[89]/.test(c)?"Ce code ("+c+") est un code interne de l’éditeur, pas un ISBN. Cherche l’autre code-barres (souvent au dos, commençant par 978 ou 979) ou saisis le titre.":"";
+function killIdle(){clearTimeout(camIdleT);if(camIdle){try{camIdle.getTracks().forEach(t=>t.stop())}catch(_){}camIdle=null}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)killIdle()});
 function stopCam(){
   clearInterval(camTimer);camTimer=0;
   if(camReader){try{camReader.reset()}catch(_){}camReader=null}
-  if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}
+  if(camStream){camIdle=camStream;camStream=null;clearTimeout(camIdleT);camIdleT=setTimeout(killIdle,18e4)}
   const v=$("#camvid");if(v)v.srcObject=null;
 }
 /* Décodeur EAN-13 maison (lignes de pixels en niveaux de gris) */
@@ -1268,7 +1270,8 @@ async function startCam(){
   const st=$("#camst"),v=$("#camvid");camDone=false;camBusy=false;camLast="";camCnt=0;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say("Caméra indisponible ici : prends une photo du code-barres.");batch=false;$("#camx").textContent="Annuler";$("#file2").click();return}
   $("#cam").showModal();st.textContent="Démarrage de la caméra…";
-  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:"BarcodeDetector" in window?1920:1280},height:{ideal:"BarcodeDetector" in window?1080:720}},audio:false})}
+  clearTimeout(camIdleT);
+  try{if(camIdle&&camIdle.getVideoTracks().some(t=>t.readyState==="live")){camStream=camIdle;camIdle=null}else{killIdle();camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:"BarcodeDetector" in window?1920:1280},height:{ideal:"BarcodeDetector" in window?1080:720}},audio:false})}}
   catch(e){if($("#cam").open)$("#cam").close();say("Accès à la caméra refusé : autorise-la dans les réglages du navigateur, ou prends une photo du code-barres.");batch=false;$("#camx").textContent="Annuler";$("#file2").click();return}
   v.srcObject=camStream;try{await v.play()}catch(_){}
   try{const tr=camStream.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{},adv=[];if(cp.focusMode&&cp.focusMode.includes("continuous"))adv.push({focusMode:"continuous"});if(adv.length)await tr.applyConstraints({advanced:adv})}catch(_){}
