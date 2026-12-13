@@ -344,7 +344,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px soli
     <div class="grp">
       <div class="gt">Séries</div>
       <div class="mu">Ranger : repère les titres du type « Astérix T5 - … » et renseigne la série et le tome. Mettre à jour les BD : nombre de tomes, état, éditeur et collection (clé Scrinis requise, voir « Sources de données »).</div>
-      <div class="acts"><button class="btn sm" id="se_b" type="button">Ranger en séries d’après les titres</button><button class="btn sm" id="scr_all" type="button">Mettre à jour toutes les BD</button></div>
+      <div class="acts"><button class="btn sm" id="se_b" type="button">Ranger en séries d’après les titres</button><button class="btn sm" id="scr_all" type="button">Mettre à jour toutes les BD</button><button class="btn sm" id="se_n" type="button">Numéroter les tomes des sagas</button></div>
       <div id="se_s" class="mu st"></div><div id="scr_p" class="mu st"></div>
     </div>
   </div>
@@ -676,7 +676,7 @@ function serItems(arr,sc){
     const one=!cov.size&&x.books.length===1,mx=cov.size?Math.max(...cov):0,man=one?1:serTotal(x.key,x.books),known=man>0,tot=Math.max(man,mx),miss=[];
     if(cov.size&&tot&&tot<=999)for(let t=1;t<=tot;t++)if(!cov.has(t))miss.push(t);
     const n=cov.size+noT,rated=x.books.filter(b=>+b.rating>0),avg=rated.length?rated.reduce((t,b)=>t+b.rating,0)/rated.length:0;
-    const byT=[...x.books].sort((a,b)=>(a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome));
+    const byT=[...x.books].sort(serCmp);
     return{_ser:1,key:x.key,name:x.name,n,known,declared:man,total:known?tot:0,done:known&&(cov.size?!miss.length:n>=man),avg,lus:x.books.filter(b=>b.status==="lu").length,miss,cov:byT.find(b=>b.img)||byT[0],l:lt2(x.name),sc}});
 }
 const serRow=(x,sub)=>`<div class="srt" data-sn="${esc(x.key)}" ${x.solo?`data-id="${esc(x.solo)}" `:""}data-sc="${x.sc}" data-l="${x.l}"><div class="srt-c">${cover(x.cov)}</div><div class="srt-m"><b>${esc(x.name)}</b>${sub||starsOf(x.avg)}</div><div class="srt-n${x.done?" ok":x.known?"":" unk"}">${x.n}/${x.known?x.total:"?"}</div><div class="srt-bar"><u style="width:${x.known?Math.min(100,Math.round(x.n*100/x.total)):0}%"></u></div></div>`;
@@ -686,7 +686,7 @@ const albTitle=(b,name)=>{const t=String(b.title||""),p=t.split(" - ");if(p.leng
 function fillSer(){const sd=$("#serd"),sy=sd.scrollTop;fillSer0();if(sy)sd.scrollTop=sy}
 function fillSer0(){
   const {key,sc}=serCur,tg=(a,t)=>a.map(b=>({...b,_s:t})),pool=sc==="me"?tg(mine,"me"):sc==="fam"?tg(fam,"fam"):[...tg(mine,"me"),...tg(fam,"fam")];
-  const L=pool.filter(b=>b.series&&norm(b.series)===key).sort((a,b)=>((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b));
+  const L=pool.filter(b=>b.series&&norm(b.series)===key).sort(serCmp);
   if(!L.length){$("#serd").close();return}
   const it=serItems(L,sc)[0],keep=document.activeElement&&document.activeElement.id==="stot"?$("#stot").value:null,top=Math.max(it.total,...L.map(b=>tomesOf(b).slice(-1)[0]||0)),rows=[],used=new Set();
   const gi=L.find(x=>+x.tome_fin>+x.tome),gk=gi?gi.tome_fin-gi.tome+1:0,gmiss=[];
@@ -1140,7 +1140,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camIdle=null,camIdleT=0,camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.69 · 13/12/2026";
+const APP_VERSION="v4.70 · 13/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1572,7 +1572,17 @@ $("#det").onclick=e=>{if(e.target===$("#det")){$("#det").close();return}if(e.tar
 $("#nav").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){selMode=false;sel=new Set();tab=b.dataset.t;render();if(tab==="set")loadAdmin();scrollTo(0,0)}};
 $("#q").oninput=deb(render,130);let F={st:"",r:0,a:"",b:"",s:"title",cv:""};
 const skey=b=>b.series?norm(b.series):"~";
-const sorter=(a,b)=>F.s==="series"?(skey(a)<skey(b)?-1:skey(a)>skey(b)?1:((a.tome==null?1e9:a.tome)-(b.tome==null?1e9:b.tome))||byTitle(a,b)):F.s==="author"?(a.author||"").localeCompare(b.author||"","fr"):F.s==="recent"?(b.at||0)-(a.at||0):F.s==="rating"?(b.rating||0)-(a.rating||0):byTitle(a,b);
+/* ordre d'une saga : n° de tome, sinon n° lu dans le titre, sinon ordre des ISBN (même éditeur), sinon titre */
+const romanN=r=>{const m={i:1,v:5,x:10,l:50,c:100};let t=0;r=r.toLowerCase();for(let i=0;i<r.length;i++){const a=m[r[i]],b=m[r[i+1]]||0;if(!a)return 0;t+=a<b?-a:a}return t};
+const titleNum=t=>{t=String(t||"");let m=t.match(/(?:^|[\s(\[,:;-])(?:tome|t|vol|volume|livre|partie|épisode|episode|n°|#)\s*\.?\s*(\d{1,3}|[ivxlc]{1,6})(?=$|[\s)\],:;.-])/i);
+  if(!m)m=t.match(/(?:^|\s)(\d{1,2})\s*$/);if(!m)return 0;const v=/^\d+$/.test(m[1])?+m[1]:romanN(m[1]);return v>0&&v<200?v:0};
+const serNum=b=>+b.tome>0?+b.tome:titleNum(b.title);
+const isbn13=b=>{const c=String(b.isbn||"").replace(/\D/g,"");return c.length===13?c:""};
+function serCmp(a,b){const na=serNum(a),nb=serNum(b);
+  if(na&&nb&&na!==nb)return na-nb;if(na&&!nb)return -1;if(!na&&nb)return 1;
+  const ia=isbn13(a),ib=isbn13(b);if(ia&&ib&&ia!==ib&&ia.slice(0,9)===ib.slice(0,9))return ia<ib?-1:1;
+  return byTitle(a,b)}
+const sorter=(a,b)=>F.s==="series"?(skey(a)<skey(b)?-1:skey(a)>skey(b)?1:serCmp(a,b)):F.s==="author"?(a.author||"").localeCompare(b.author||"","fr"):F.s==="recent"?(b.at||0)-(a.at||0):F.s==="rating"?(b.rating||0)-(a.rating||0):byTitle(a,b);
 const nF=()=>(F.st?1:0)+(F.r?1:0)+(F.a?1:0)+(F.b?1:0)+(F.cv?1:0)+(F.s!=="title"?1:0);
 $("#fbtn").onclick=()=>{$("#x_st").value=F.st;$("#x_r").value=F.r;$("#x_a").value=F.a;$("#x_b").value=F.b;$("#x_cv").value=F.cv||"";$("#x_s").value=F.s;$("#flt").showModal()};
 $("#x_ok").onclick=()=>{F={st:$("#x_st").value,r:+$("#x_r").value,a:$("#x_a").value,b:$("#x_b").value,cv:$("#x_cv").value,s:$("#x_s").value};$("#flt").close();$("#fc").textContent=nF()?" ("+nF()+")":"";render()};
@@ -1725,6 +1735,28 @@ $("#bk_ok").onclick=async()=>{
   try{for(let i=0;i<ids.length;i+=60){$("#bulkn").textContent="Modification "+Math.min(i+60,ids.length)+" / "+ids.length+"…";const part=ids.slice(i,i+60);await sbw(d=>sb.from("books").update(d).in("id",part),patch)}}
   catch(e){alert("Modification interrompue : "+(e&&e.message?e.message:"erreur"))}
   $("#bk_ok").disabled=false;$("#bulk").close();selMode=false;sel=new Set();await load();
+};
+/* numérote les tomes des sagas (livres) d'après l'ordre trouvé, après validation */
+$("#se_n").onclick=()=>{
+  const st=$("#se_s");if(demo){st.textContent="Indisponible en mode aperçu.";return}
+  const g=new Map();[...mine,...fam.filter(b=>b.by===uid)].forEach(b=>{if(!b.series||b.cat==="bd")return;const k=norm(b.series);if(!g.has(k))g.set(k,{name:b.series,l:[]});g.get(k).l.push(b)});
+  const plan=[],skip=[];
+  g.forEach(x=>{const un=x.l.filter(b=>!(+b.tome>0));if(!un.length)return;
+    if(un.length===x.l.length&&!un.some(b=>titleNum(b.title))){if(un.length<2){return}const o=[...un].sort(serCmp),k=new Set(o.map(isbn13).filter(Boolean));
+      if(o.every(isbn13)&&k.size===o.length)plan.push({name:x.name,rows:o.map((b,i)=>({b,n:i+1,how:"ordre des ISBN"}))});else skip.push([x.name,"ordre introuvable (ISBN manquants) : numérote à la main"])}
+    else{const used=new Set(x.l.filter(b=>+b.tome>0).map(b=>+b.tome)),rows=[],lost=[];un.forEach(b=>{const n=titleNum(b.title);if(n&&!used.has(n)){used.add(n);rows.push({b,n,how:"numéro dans le titre"})}else lost.push(b)});
+      if(rows.length)plan.push({name:x.name,rows:rows.sort((a,b)=>a.n-b.n)});if(lost.length)skip.push([x.name,lost.length+" livre(s) sans numéro trouvable : "+lost.map(b=>b.title).join(", ")])}});
+  if(!plan.length&&!skip.length){st.textContent="Toutes tes sagas sont déjà numérotées.";return}
+  window._plan=plan;const n=plan.reduce((t,p)=>t+p.rows.length,0);
+  $("#repc").innerHTML="<h2>Numéroter les sagas</h2><div class='mu'>"+n+" livre(s) dans "+plan.length+" saga(s). Vérifie l’ordre avant d’appliquer : rien n’est écrit tant que tu n’as pas validé.</div>"
+   +plan.map(p=>"<details open><summary>"+esc(p.name)+"<i>"+p.rows.length+"</i></summary><ul>"+p.rows.map(r=>"<li>"+r.n+" · "+esc(r.b.title)+"<small>"+r.how+"</small></li>").join("")+"</ul></details>").join("")
+   +(skip.length?"<details><summary>À faire à la main<i>"+skip.length+"</i></summary><ul>"+skip.map(x=>"<li>"+esc(x[0])+"<small>"+esc(x[1])+"</small></li>").join("")+"</ul></details>":"")
+   +(plan.length?"<div class='acts' style='margin-top:14px'><button class='btn' id='se_ok' type='button'>Appliquer</button><button class='btn ghost' id='se_no' type='button'>Annuler</button></div>":"");
+  $("#rep").showModal();$("#rep").scrollTop=0;
+  const ko=$("#se_no");if(ko)ko.onclick=()=>$("#rep").close();
+  const okb=$("#se_ok");if(okb)okb.onclick=async()=>{okb.disabled=true;let done=0,err=0;const rows=window._plan.flatMap(p=>p.rows);
+    for(let i=0;i<rows.length;i+=8){await Promise.all(rows.slice(i,i+8).map(async r=>{try{await sbw(d=>sb.from("books").update(d).eq("id",r.b.id),{tome:r.n});r.b.tome=r.n;done++}catch(_){err++}}));okb.textContent="Écriture "+Math.min(i+8,rows.length)+" / "+rows.length+"…"}
+    $("#rep").close();st.textContent=done+" livre(s) numéroté(s)"+(err?", "+err+" erreur(s)":"")+".";try{await load()}catch(_){}render()}
 };
 $("#se_b").onclick=async()=>{
   const st=$("#se_s");if(demo){st.textContent="Indisponible en mode aperçu.";return}
