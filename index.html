@@ -650,7 +650,7 @@ function cover(b){
   const c=esc(b.color||COLORS[0]),a=cvSrc(b);
   return `<div class="cov gen${a.length&&cvOk.has(a[0])?" has":""}" style="background:linear-gradient(155deg,${c},color-mix(in srgb,${c} 45%,#000))"><b>${esc(b.title)}</b><i>${esc(b.author||"")}<br>${esc(CATS[b.cat]||"")}</i>${a.length?`<img class="cvi" alt="" loading="lazy" decoding="async" src="${esc(a[0])}" data-q="${esc(a.slice(1).join(" "))}" onload="cvL(this)" onerror="cvE(this)">`:""}</div>`;
 }
-const lkey=b=>String((F.s==="author"?b.author:F.s==="series"?(b.series||b.title):b.title)||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();
+const lkey=b=>String((F.s==="author"?b.author:F.s==="series"?(b.series||b.title):(b.series||b.title))||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").charAt(0).toUpperCase();
 const lt=b=>{const k=lkey(b);return /[A-Z]/.test(k)?k:"#"};
 function buildIdx(L,hv){const on=L.length&&(hv||F.s==="title"||F.s==="author"||F.s==="series"),ix=$("#idx");ix.hidden=!on;if(!on)return;const have=new Set(hv||L.map(lt));ix.innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(c=>`<i data-k="${c}" class="${have.has(c)?"on":""}">${c}</i>`).join("");placeIdx()}
 function placeIdx(){const ix=$("#idx"),br=document.querySelector("#v-lib .bar");if(ix.hidden||!br)return;const b=br.getBoundingClientRect(),n=$("#nav").getBoundingClientRect();ix.style.top=Math.max(b.bottom+8,56)+"px";ix.style.bottom=(innerHeight-n.top+8)+"px"}
@@ -1140,7 +1140,7 @@ async function lookup(isbn){
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
 let camIdle=null,camIdleT=0,camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.70 · 13/12/2026";
+const APP_VERSION="v4.71 · 13/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1582,7 +1582,9 @@ function serCmp(a,b){const na=serNum(a),nb=serNum(b);
   if(na&&nb&&na!==nb)return na-nb;if(na&&!nb)return -1;if(!na&&nb)return 1;
   const ia=isbn13(a),ib=isbn13(b);if(ia&&ib&&ia!==ib&&ia.slice(0,9)===ib.slice(0,9))return ia<ib?-1:1;
   return byTitle(a,b)}
-const sorter=(a,b)=>F.s==="series"?(skey(a)<skey(b)?-1:skey(a)>skey(b)?1:serCmp(a,b)):F.s==="author"?(a.author||"").localeCompare(b.author||"","fr"):F.s==="recent"?(b.at||0)-(a.at||0):F.s==="rating"?(b.rating||0)-(a.rating||0):byTitle(a,b);
+/* tri par titre : une saga reste groupée, à la place alphabétique de son nom, dans l'ordre des tomes */
+const cmpTitle=(a,b)=>{const c=String(a.series||a.title||"").localeCompare(String(b.series||b.title||""),"fr",{numeric:true});return c||(a.series&&b.series?serCmp(a,b):byTitle(a,b))};
+const sorter=(a,b)=>F.s==="series"?(skey(a)<skey(b)?-1:skey(a)>skey(b)?1:serCmp(a,b)):F.s==="author"?(a.author||"").localeCompare(b.author||"","fr")||cmpTitle(a,b):F.s==="recent"?(b.at||0)-(a.at||0):F.s==="rating"?(b.rating||0)-(a.rating||0):cmpTitle(a,b);
 const nF=()=>(F.st?1:0)+(F.r?1:0)+(F.a?1:0)+(F.b?1:0)+(F.cv?1:0)+(F.s!=="title"?1:0);
 $("#fbtn").onclick=()=>{$("#x_st").value=F.st;$("#x_r").value=F.r;$("#x_a").value=F.a;$("#x_b").value=F.b;$("#x_cv").value=F.cv||"";$("#x_s").value=F.s;$("#flt").showModal()};
 $("#x_ok").onclick=()=>{F={st:$("#x_st").value,r:+$("#x_r").value,a:$("#x_a").value,b:$("#x_b").value,cv:$("#x_cv").value,s:$("#x_s").value};$("#flt").close();$("#fc").textContent=nF()?" ("+nF()+")":"";render()};
