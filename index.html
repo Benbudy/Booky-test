@@ -1124,10 +1124,13 @@ async function findSyn(b){
   if(!s&&isbn){const l=await gbooks("isbn:"+isbn,3),x=l.find(y=>fr(y.synopsis));if(x)s=x.synopsis;if(!s){const o=await olIsbn(isbn);if(o)s=fr(o.synopsis)}}
   return s||await synMore(b.title,b.author);
 }
+let lkDone="";
+/* complète en arrière-plan un livre tout juste enregistré (couverture / synopsis manquants), sans faire attendre */
+async function fillLater(d){try{const b=[...mine,...fam].find(x=>x.by===uid&&x.title===d.title&&(x.isbn||"")===(d.isbn||"")&&(!x.img||!x.synopsis));if(!b)return;const r=await enrichBook(b,true),p=r&&r.patch;if(p&&Object.keys(p).length){await sbw(q=>sb.from("books").update(q).eq("id",b.id),p);Object.assign(b,p);render()}}catch(_){}}
 async function lookup(isbn){
   isbn=String(isbn).replace(/[^0-9Xx]/g,"");if(!isbn){say("Saisis ou scanne un ISBN.");return}
   $("#f_i").value=isbn;say("Recherche du livre…");
-  const r=await findInfo({isbn});
+  const r=await findInfo({isbn});lkDone=isbn;
   if(r.title){$("#f_t").value=r.title.slice(0,120);$("#f_a").value=(r.author||"").slice(0,80);if(r.series&&!$("#f_se").value){$("#f_se").value=r.series;$("#f_to").value=r.tome}}
   if(r.synopsis&&!$("#f_y").value)$("#f_y").value=r.synopsis;
   if(r.img&&!curImg){curImg=r.img;showPv()}
@@ -1139,8 +1142,8 @@ async function lookup(isbn){
   const got=r.title||$("#f_t").value;
   say(got?"Livre trouvé"+(r.series?" · "+r.series+" tome "+r.tome:"")+(r.synopsis||$("#f_y").value?"":" (synopsis en français introuvable)")+(r.cat&&!editing?" · catégorie : "+CATS[r.cat]:"")+(got&&!$("#f_a").value?" (auteur introuvable : à compléter)":"")+". Vérifie les champs puis enregistre.":(curImg?"Couverture trouvée, mais titre et auteur introuvables pour l’ISBN "+isbn+" : saisis-les à la main.":"ISBN "+isbn+" introuvable : saisis le titre à la main."));
 }
-let camIdle=null,camIdleT=0,camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
-const APP_VERSION="v4.72 · 13/12/2026";
+let camStream=null,camTimer=0,camReader=null,camBusy=false,camDone=false;
+const APP_VERSION="v4.73 · 14/12/2026";
 try{document.getElementById("appver").textContent="BOOKY "+APP_VERSION}catch(_){}
 const CATOK=["poche","grand","ancien","bd"];let memCat="";
 const lastCat=()=>{
@@ -1155,12 +1158,11 @@ function isbnOk(c){c=String(c||"").replace(/[^0-9Xx]/g,"");
   if(/^\d{9}[\dXx]$/.test(c)){let t=0;for(let i=0;i<9;i++)t+=(10-i)*+c[i];t+=(c[9]==="X"||c[9]==="x")?10:+c[9];return t%11===0}
   return false}
 const isbnTxt=c=>/^\d{13}$/.test(c)&&!/^97[89]/.test(c)?"Ce code ("+c+") est un code interne de l’éditeur, pas un ISBN. Cherche l’autre code-barres (souvent au dos, commençant par 978 ou 979) ou saisis le titre.":"";
-function killIdle(){clearTimeout(camIdleT);if(camIdle){try{camIdle.getTracks().forEach(t=>t.stop())}catch(_){}camIdle=null}}
-document.addEventListener("visibilitychange",()=>{if(document.hidden)killIdle()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&camStream)stopCam()});
 function stopCam(){
   clearInterval(camTimer);camTimer=0;
   if(camReader){try{camReader.reset()}catch(_){}camReader=null}
-  if(camStream){camIdle=camStream;camStream=null;clearTimeout(camIdleT);camIdleT=setTimeout(killIdle,18e4)}
+  if(camStream){try{camStream.getTracks().forEach(t=>t.stop())}catch(_){}camStream=null}
   const v=$("#camvid");if(v)v.srcObject=null;
 }
 /* Décodeur EAN-13 maison (lignes de pixels en niveaux de gris) */
@@ -1270,8 +1272,7 @@ async function startCam(){
   const st=$("#camst"),v=$("#camvid");camDone=false;camBusy=false;camLast="";camCnt=0;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say("Caméra indisponible ici : prends une photo du code-barres.");batch=false;$("#camx").textContent="Annuler";$("#file2").click();return}
   $("#cam").showModal();st.textContent="Démarrage de la caméra…";
-  clearTimeout(camIdleT);
-  try{if(camIdle&&camIdle.getVideoTracks().some(t=>t.readyState==="live")){camStream=camIdle;camIdle=null}else{killIdle();camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:"BarcodeDetector" in window?1920:1280},height:{ideal:"BarcodeDetector" in window?1080:720}},audio:false})}}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:"BarcodeDetector" in window?1920:1280},height:{ideal:"BarcodeDetector" in window?1080:720}},audio:false})}
   catch(e){if($("#cam").open)$("#cam").close();say("Accès à la caméra refusé : autorise-la dans les réglages du navigateur, ou prends une photo du code-barres.");batch=false;$("#camx").textContent="Annuler";$("#file2").click();return}
   v.srcObject=camStream;try{await v.play()}catch(_){}
   try{const tr=camStream.getVideoTracks()[0],cp=tr.getCapabilities?tr.getCapabilities():{},adv=[];if(cp.focusMode&&cp.focusMode.includes("continuous"))adv.push({focusMode:"continuous"});if(adv.length)await tr.applyConstraints({advanced:adv})}catch(_){}
@@ -1417,16 +1418,15 @@ $("#save").onclick=async()=>{
   const data={title,author:$("#f_a").value.trim(),status:$("#f_s").value,rating:+$("#f_r").value,color:document.querySelector("input[name=col]:checked").value,cat:$("#f_c").value,img:curImg||"",isbn:$("#f_i").value.trim(),synopsis:$("#f_y").value.trim(),series:$("#f_se").value.trim()||null,tome:tA==null||tA<0?null:(tZ?(Math.min(999,parseInt($("#f_in").value)||0)*1000000)+tA*1000+tZ:tA)};
   {const old=editing&&[...mine,...fam].find(x=>x.id===editing.id),had=old&&(old.series||old.tome!=null);if(!had){if(data.series==null)delete data.series;if(data.tome==null)delete data.tome}}
   if(/^data:/.test(data.img)&&!demo){try{const bl=await (await fetch(data.img)).blob();data.img=await upImg(bl,"p-"+(editing?editing.id:"n")+"-"+Date.now().toString(36)+".jpg")}catch(_){}}
-  if(!editing&&(!data.img||!data.synopsis)){try{const r=await findInfo({isbn:data.isbn,title,author:data.author});if(!data.img&&r.img)data.img=r.img;if(!data.synopsis)data.synopsis=r.synopsis;if(!data.isbn&&data.cat!=="ancien")data.isbn=r.isbn}catch(_){}}
+  const later=!editing&&(!data.img||!data.synopsis)&&lkDone!==String(data.isbn).replace(/[^0-9Xx]/g,"")||false;
   if(!editing)saveCat(data.cat);
   try{
     if(editing)await sbw(d=>sb.from("books").update(d).eq("id",editing.id),data);
     else await sbw(d=>sb.from("books").insert(d),{...data,shared:$("#f_w").value==="fam"});
     if(editing){const o=[...mine,...fam].find(x=>x.id===editing.id);if(o&&o.img&&o.img!==data.img&&isOurs(o.img)&&!(Array.isArray(o.pics)&&o.pics.includes(o.img)))rmFiles([{img:o.img}])}
-    await load();
-    {const v=parseInt($("#f_st").value)||0;if(data.series&&v&&v!==stOf(data.series)){await setStot(norm(data.series),v);render()}}
-    restoreScroll(keepY);setTimeout(()=>restoreScroll(keepY),60);
-    $("#dlg").close();
+    $("#dlg").close();$("#save").disabled=false;$("#save").textContent="Enregistrer";
+    {const v=parseInt($("#f_st").value)||0,sk=data.series?norm(data.series):"";load().then(async()=>{if(sk&&v&&v!==stOf(data.series)){try{await setStot(sk,v)}catch(_){}render()}restoreScroll(keepY);setTimeout(()=>restoreScroll(keepY),60);if(later)fillLater(data)}).catch(()=>{})}
+    return;
   }catch(e){alert("Impossible d’enregistrer pour le moment.")}
   $("#save").disabled=false;$("#save").textContent="Enregistrer";
 };
